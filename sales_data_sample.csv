@@ -1,0 +1,16 @@
+Order Date,Region,Product,Sales,Profit,Quantity
+2026-01-10,North,Widget Alpha,5000.0,1200.0,10
+2026-01-15,South,Widget Beta,3500.0,800.0,8
+2026-02-12,East,Gadget Gamma,4200.0,950.0,9
+2026-02-20,West,Device Delta,6000.0,1500.0,12
+2026-03-05,North,Widget Alpha,5500.0,1350.0,11
+2026-03-18,Central,Widget Beta,,850.0,9
+2026-04-12,East,Gadget Gamma,4800.0,1100.0,10
+2026-04-20,West,Device Delta,6200.0,,13
+2026-05-02,South,Widget Beta,3800.0,900.0,9
+2026-05-15,Central,Widget Alpha,5700.0,1400.0,11
+2026-05-15,Central,Widget Alpha,5700.0,1400.0,11
+2026-06-01,East,Gadget Gamma,4500.0,1000.0,9
+2026-06-18,West,Device Delta,6500.0,1650.0,14
+2026-07-01,North,Widget Alpha,5900.0,1450.0,12
+2026-07-10,South,Widget Beta,4100.0,980.0,10
