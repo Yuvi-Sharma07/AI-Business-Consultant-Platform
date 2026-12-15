@@ -21,6 +21,8 @@ app.add_middleware(
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
+    # Lets the browser read the download filename when the API is on another origin
+    expose_headers=["Content-Disposition"],
 )
 
 # Register API Routers

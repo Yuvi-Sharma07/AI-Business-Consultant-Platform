@@ -1,6 +1,8 @@
 import axios from "axios";
 
-const API_BASE_URL = "http://localhost:8000/api";
+// Relative by default: nginx (Docker) and the Vite dev server both proxy /api
+// to the backend. Set VITE_API_URL at build time to call a different host.
+const API_BASE_URL = import.meta.env.VITE_API_URL || "/api";
 
 export const api = axios.create({
   baseURL: API_BASE_URL,
@@ -100,8 +102,23 @@ export const reportsAPI = {
     const res = await api.get("/reports");
     return res.data;
   },
-  getDownloadUrl: (reportId: number, type: "pdf" | "pptx") => {
-    return `${API_BASE_URL}/reports/download/${type}/${reportId}`;
+  // Fetched through the API client (not a plain link) so the auth token is sent.
+  download: async (reportId: number, type: "pdf" | "pptx") => {
+    const res = await api.get(`/reports/download/${type}/${reportId}`, {
+      responseType: "blob",
+    });
+    const disposition: string = res.headers["content-disposition"] ?? "";
+    const match = /filename\*?=(?:UTF-8'')?"?([^";]+)"?/i.exec(disposition);
+    const filename = match ? decodeURIComponent(match[1]) : `report-${reportId}.${type}`;
+
+    const url = URL.createObjectURL(res.data);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = filename;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
   },
 };
 

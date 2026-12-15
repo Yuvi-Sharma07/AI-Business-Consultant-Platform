@@ -95,11 +95,15 @@ def download_report_file(
     current_user: User = Depends(get_current_user)
 ):
     """Streams the requested PDF or PPTX slide brief file back to the browser."""
+    file_type = file_type.lower()
+    if file_type not in ("pdf", "pptx"):
+        raise HTTPException(status_code=400, detail="file_type must be 'pdf' or 'pptx'")
+
     report = report_repo.get(db, id=report_id)
     if not report:
         raise HTTPException(status_code=404, detail="Report not found")
         
-    filename = report.pdf_path if file_type.lower() == "pdf" else report.pptx_path
+    filename = report.pdf_path if file_type == "pdf" else report.pptx_path
     if not filename:
          raise HTTPException(status_code=400, detail="Requested file format path is empty")
          
@@ -108,7 +112,7 @@ def download_report_file(
     if not os.path.exists(file_path):
         raise HTTPException(status_code=404, detail="File not found on disk")
         
-    media_type = "application/pdf" if file_type.lower() == "pdf" else "application/vnd.openxmlformats-officedocument.presentationml.presentation"
+    media_type = "application/pdf" if file_type == "pdf" else "application/vnd.openxmlformats-officedocument.presentationml.presentation"
     
     return FileResponse(
         path=file_path,

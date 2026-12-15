@@ -36,6 +36,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ selectedDataset }) => {
   const [loading, setLoading] = useState(false);
   const [generatingReport, setGeneratingReport] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [downloading, setDownloading] = useState<string | null>(null);
 
   const fetchSummary = async () => {
     if (!selectedDataset) return;
@@ -82,6 +83,19 @@ export const Dashboard: React.FC<DashboardProps> = ({ selectedDataset }) => {
       alert("Error compiling briefing PDF/PPTX.");
     } finally {
       setGeneratingReport(false);
+    }
+  };
+
+  const handleDownload = async (reportId: number, type: "pdf" | "pptx") => {
+    const key = `${reportId}-${type}`;
+    setDownloading(key);
+    try {
+      await reportsAPI.download(reportId, type);
+    } catch (err) {
+      console.error(err);
+      alert(`Could not download the ${type.toUpperCase()} file.`);
+    } finally {
+      setDownloading(null);
     }
   };
 
@@ -271,22 +285,26 @@ export const Dashboard: React.FC<DashboardProps> = ({ selectedDataset }) => {
                       </div>
                     </div>
                     <div className="flex gap-2">
-                      <a
-                        href={reportsAPI.getDownloadUrl(r.id, "pdf")}
-                        className="p-2 bg-slate-900 border border-slate-800 hover:border-indigo-500 text-indigo-400 rounded-lg hover:text-indigo-300 transition duration-200"
+                      <button
+                        type="button"
+                        onClick={() => handleDownload(r.id, "pdf")}
+                        disabled={downloading === `${r.id}-pdf`}
+                        className="p-2 bg-slate-900 border border-slate-800 hover:border-indigo-500 text-indigo-400 rounded-lg hover:text-indigo-300 transition duration-200 disabled:opacity-50 disabled:cursor-wait"
                         title="Download PDF Document"
-                        download
+                        aria-label="Download PDF Document"
                       >
                         <Download className="w-3.5 h-3.5" />
-                      </a>
-                      <a
-                        href={reportsAPI.getDownloadUrl(r.id, "pptx")}
-                        className="p-2 bg-slate-900 border border-slate-800 hover:border-violet-500 text-violet-400 rounded-lg hover:text-violet-300 transition duration-200"
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleDownload(r.id, "pptx")}
+                        disabled={downloading === `${r.id}-pptx`}
+                        className="p-2 bg-slate-900 border border-slate-800 hover:border-violet-500 text-violet-400 rounded-lg hover:text-violet-300 transition duration-200 disabled:opacity-50 disabled:cursor-wait"
                         title="Download PowerPoint Presentation"
-                        download
+                        aria-label="Download PowerPoint Presentation"
                       >
                         <Download className="w-3.5 h-3.5" />
-                      </a>
+                      </button>
                     </div>
                   </div>
                 ))}
