@@ -4,10 +4,8 @@ import {
   UploadCloud, 
   Trash2, 
   CheckCircle, 
-  AlertTriangle,
   Info,
   Database,
-  RefreshCcw,
   Sparkles
 } from "lucide-react";
 

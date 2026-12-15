@@ -57,7 +57,7 @@ export const App: React.FC = () => {
       setDatasets(list);
       // Keep selection active if it still exists
       if (selectedDataset) {
-        const found = list.find(d => d.id === selectedDataset.id);
+        const found = list.find((d: { id: number }) => d.id === selectedDataset.id);
         if (!found) setSelectedDataset(list.length > 0 ? list[0] : null);
       }
     } catch (err) {

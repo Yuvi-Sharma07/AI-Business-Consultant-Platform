@@ -1,7 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { analyticsAPI } from "../services/api";
 import { 
-  LineChart, 
   Line, 
   XAxis, 
   YAxis, 
@@ -14,7 +13,6 @@ import {
 } from "recharts";
 import { 
   LineChart as LineIcon, 
-  TrendingUp, 
   Activity, 
   Calendar,
   AlertTriangle,
@@ -33,10 +31,6 @@ export const Forecasting: React.FC<ForecastingProps> = ({ selectedDataset }) => 
   const [error, setError] = useState<string | null>(null);
   const [forecastData, setForecastData] = useState<any | null>(null);
 
-  // Extract columns based on schema definition
-  const columns = selectedDataset?.schema_definition 
-    ? Object.keys(selectedDataset.schema_definition) 
-    : [];
 
   const numericColumns = selectedDataset?.schema_definition
     ? Object.entries(selectedDataset.schema_definition)

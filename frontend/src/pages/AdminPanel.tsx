@@ -3,10 +3,8 @@ import { adminAPI } from "../services/api";
 import { 
   Users, 
   ShieldAlert, 
-  UserCheck, 
   FileClock, 
-  AlertCircle,
-  Bell
+  AlertCircle
 } from "lucide-react";
 
 export const AdminPanel: React.FC = () => {

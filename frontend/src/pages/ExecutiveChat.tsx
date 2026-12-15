@@ -8,10 +8,6 @@ import {
   FileSpreadsheet, 
   Lightbulb, 
   BarChart2, 
-  TrendingUp, 
-  Percent, 
-  PieChart as PieIcon,
-  LineChart as LineIcon,
   AlertTriangle 
 } from "lucide-react";
 import { 
@@ -26,7 +22,6 @@ import {
   YAxis, 
   CartesianGrid, 
   Tooltip, 
-  Legend, 
   ResponsiveContainer 
 } from "recharts";
 

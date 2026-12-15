@@ -1,13 +1,13 @@
 # Step 1: Build stage
-FROM node:20-alpine AS builder
+FROM node:22-alpine AS builder
 
 WORKDIR /app
 
 # Copy dependency configs
-COPY package.json .
+COPY package.json package-lock.json ./
 
-# Install dependencies using legacy-peer-deps to ignore react 19 peer mismatches
-RUN npm install --legacy-peer-deps
+# Install the exact versions pinned in the lockfile
+RUN npm ci
 
 # Copy frontend source
 COPY . .

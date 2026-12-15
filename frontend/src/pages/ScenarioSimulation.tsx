@@ -12,8 +12,6 @@ import {
 } from "recharts";
 import { 
   Sliders, 
-  TrendingUp, 
-  Info,
   Lightbulb,
   AlertTriangle,
   RefreshCcw,
