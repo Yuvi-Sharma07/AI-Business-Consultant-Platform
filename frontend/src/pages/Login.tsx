@@ -1,11 +1,11 @@
 import React, { useState } from "react";
 import { useNavigate, Link } from "react-router-dom";
 import { Sparkles, Mail, Lock, AlertCircle } from "lucide-react";
-import { authAPI } from "../services/api";
+import { authAPI, IS_DEMO } from "../services/api";
 
 export const Login: React.FC = () => {
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
+  const [email, setEmail] = useState(IS_DEMO ? "admin@aiconsultant.com" : "");
+  const [password, setPassword] = useState(IS_DEMO ? "AdminPass123!" : "");
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
@@ -53,6 +53,11 @@ export const Login: React.FC = () => {
           </div>
         )}
 
+        {IS_DEMO && (
+          <p className="mb-5 rounded-xl border border-indigo-500/30 bg-indigo-500/10 px-4 py-3 text-xs leading-relaxed text-indigo-200">
+            This is a live demo with sample data. The admin account is filled in: press <span className="font-semibold text-white">Enter Workspace</span>.
+          </p>
+        )}
         <form onSubmit={handleSubmit} className="space-y-5">
           <div>
             <label className="text-xs font-bold text-slate-400 block mb-2 tracking-wide uppercase">Corporate Email</label>

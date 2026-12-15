@@ -9,7 +9,25 @@ import { ExecutiveChat } from "./pages/ExecutiveChat";
 import { Forecasting } from "./pages/Forecasting";
 import { ScenarioSimulation } from "./pages/ScenarioSimulation";
 import { AdminPanel } from "./pages/AdminPanel";
-import { authAPI, datasetsAPI } from "./services/api";
+import { authAPI, datasetsAPI, IS_DEMO } from "./services/api";
+
+// Shown only in the static demo build: explains the sample data and offers a reset.
+const DemoBar: React.FC = () => {
+  const reset = async () => {
+    (await import("./demo/mockApi")).resetDemo();
+    localStorage.removeItem("access_token");
+    localStorage.removeItem("user_role");
+    window.location.reload();
+  };
+  return (
+    <div className="fixed bottom-4 right-4 z-50 flex items-center gap-3 rounded-full border border-slate-700 bg-slate-900/95 px-4 py-2 text-xs text-slate-300 shadow-lg">
+      <span><span className="font-semibold text-indigo-300">Live demo</span> · sample data, runs in your browser</span>
+      <button type="button" onClick={reset} className="cursor-pointer font-semibold text-white underline underline-offset-2 hover:opacity-80">
+        Reset demo
+      </button>
+    </div>
+  );
+};
 
 export const App: React.FC = () => {
   const [user, setUser] = useState<any | null>(null);
@@ -74,7 +92,8 @@ export const App: React.FC = () => {
   }
 
   return (
-    <Router>
+    <Router basename={import.meta.env.BASE_URL}>
+      {IS_DEMO && <DemoBar />}
       {!token ? (
         <Routes>
           <Route path="/login" element={<Login />} />

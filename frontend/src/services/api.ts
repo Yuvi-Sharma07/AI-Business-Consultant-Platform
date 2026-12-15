@@ -11,6 +11,14 @@ export const api = axios.create({
   },
 });
 
+/** True in the static demo build (GitHub Pages), where requests are answered in the browser. */
+export const IS_DEMO = import.meta.env.VITE_DEMO === "true";
+
+if (IS_DEMO) {
+  // Loaded lazily, so the regular app never downloads the demo data.
+  api.defaults.adapter = async (config) => (await import("../demo/mockApi")).demoAdapter(config);
+}
+
 // Auto inject Bearer Auth token from localStorage
 api.interceptors.request.use((config) => {
   const token = localStorage.getItem("access_token");

@@ -29,7 +29,9 @@ export const Sidebar: React.FC<SidebarProps> = ({ user, selectedDataset, dataset
   const handleLogout = () => {
     localStorage.removeItem("access_token");
     localStorage.removeItem("user_role");
-    navigate("/login");
+    // Reload so the app re-reads the (now missing) token and shows the login screen
+    navigate("/login", { replace: true });
+    window.location.reload();
   };
 
   const navItems = [

@@ -2,9 +2,13 @@
 
 Upload a sales CSV and get an automated business review: cleaned data, an executive KPI dashboard, plain-English questions answered with SQL, 12-month forecasts, what-if pricing scenarios, and downloadable PDF / PowerPoint briefings.
 
+**[Open the live demo](https://yuvi-sharma07.github.io/AI-Business-Consultant-Platform/)** · [Features](#features) · [Quick start](#quick-start-docker) · [Local development](#local-development)
+
+[![Live demo](https://github.com/Yuvi-Sharma07/AI-Business-Consultant-Platform/actions/workflows/pages.yml/badge.svg)](https://yuvi-sharma07.github.io/AI-Business-Consultant-Platform/)
+
 ![Demo walkthrough](docs/demo.gif)
 
-[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/Yuvi-Sharma07/AI-Business-Consultant-Platform)
+> The [live demo](https://yuvi-sharma07.github.io/AI-Business-Consultant-Platform/) runs the real React frontend against an in-browser mock of the API, so it needs no server and nothing leaves your browser. Its data was recorded from the real backend running on the demo dataset. Press **Enter Workspace** (the admin login is pre-filled), then try the dashboard, AI chat, forecast and scenario simulator. **Reset demo** in the corner restores the original data. Uploading your own CSV needs the full app: run it with Docker (below).
 
 **Stack:** React 19 · TypeScript · Tailwind CSS · Recharts &nbsp;|&nbsp; FastAPI · SQLAlchemy · Pandas · scikit-learn · Celery &nbsp;|&nbsp; PostgreSQL / SQLite · Redis · Docker · Nginx
 
@@ -47,7 +51,7 @@ Open <http://localhost> and sign in with:
 
 This starts PostgreSQL, Redis, the FastAPI backend, the Celery worker and the React app behind Nginx.
 
-## Try the demo
+## Try it with the sample data
 
 1. Go to **Upload Dataset** and upload [`demo/retail_sales_2024_2025.csv`](demo/retail_sales_2024_2025.csv): two years of retail sales across 5 products and 5 regions, with some duplicates and missing values included on purpose.
 2. Review the cleaning report, then open **Summary Dashboard**.
@@ -61,18 +65,30 @@ This starts PostgreSQL, Redis, the FastAPI backend, the Celery worker and the Re
 
 A smaller file, [`sales_data_sample.csv`](sales_data_sample.csv), is also included for quick tests.
 
-## Deploy a live demo
+## Live demo
 
-The repository includes a single-container build ([`Dockerfile`](Dockerfile)) in which the API also serves the React app, and the demo dataset is loaded on every start. It needs no database or Redis service, so it runs on free hosting.
+The demo is published to GitHub Pages by [`.github/workflows/pages.yml`](.github/workflows/pages.yml) on every push to `main` that changes the frontend. It builds the frontend with `VITE_DEMO=true`, which swaps the API client for the in-browser mock in [`frontend/src/demo/`](frontend/src/demo).
 
-**Render (free):** click **Deploy to Render** above, sign in with GitHub and confirm. Render reads [`render.yaml`](render.yaml), builds the image and gives you a public `https://….onrender.com` URL.
+Build it yourself:
 
-Things to know about the free plan:
-- The app sleeps after 15 minutes without visitors, so the first visit takes about a minute to wake it.
-- Data is reset on every restart. The demo dataset is loaded again each time.
-- Anyone with the link can sign in with the demo admin account shown above.
+```bash
+cd frontend
+VITE_DEMO=true npm run build
+```
 
-The same image runs on any host that runs Docker:
+The mock's data comes from the real backend. After changing the backend or the demo dataset, record it again from the repository root:
+
+```bash
+python backend/scripts/export_demo_seed.py
+```
+
+### Deploy the full app
+
+To run the real backend online, [`render.yaml`](render.yaml) deploys the single-container [`Dockerfile`](Dockerfile) to Render's free plan: the API serves the React app and loads the demo dataset on start.
+
+[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/Yuvi-Sharma07/AI-Business-Consultant-Platform)
+
+On the free plan the app sleeps after 15 minutes without visitors (the next visit takes about a minute), and data resets on each restart. The same image runs on any Docker host:
 
 ```bash
 docker build -t ai-consultant-demo .
@@ -138,6 +154,7 @@ Settings are read from environment variables or a `.env` file in the repository 
 | `CELERY_TASK_ALWAYS_EAGER` | `true` | `true` runs background jobs inline; Docker sets `false` to use the worker. |
 | `CELERY_BROKER_URL` / `CELERY_RESULT_BACKEND` | `redis://localhost:6379/0` | Redis used by Celery. |
 | `VITE_API_URL` (frontend build) | `/api` | Set only if the API is served from a different host. |
+| `VITE_DEMO` (frontend build) | empty | `true` builds the static live demo with the in-browser mock API. |
 | `FRONTEND_DIST` | empty | Folder of the built React app; when set, the API server also serves the frontend (used by the demo `Dockerfile`). |
 | `DEMO_DATASET_PATH` | empty | CSV loaded on startup when the database has no datasets (used by the demo `Dockerfile`). |
 
@@ -155,13 +172,16 @@ Settings are read from environment variables or a `.env` file in the repository 
 │   │   ├── schemas/       # Pydantic request/response models
 │   │   ├── services/      # cleaning, analytics, Text-to-SQL, forecasting, reports
 │   │   └── tasks/         # Celery app and background tasks
+│   ├── scripts/           # records the live demo's data from the real API
 │   ├── tests/
 │   └── main.py            # app entry point
 ├── frontend/
 │   └── src/
 │       ├── components/    # sidebar
+│       ├── demo/          # in-browser mock API for the live demo
 │       ├── pages/         # dashboard, upload, chat, forecast, simulator, admin
 │       └── services/      # API client
+├── .github/workflows/      # GitHub Pages deploy of the live demo
 ├── demo/                  # demo dataset
 ├── docs/                  # screenshots and demo GIF
 └── docker-compose.yml
