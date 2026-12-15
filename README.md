@@ -8,7 +8,7 @@ Upload a sales CSV and get an automated business review: cleaned data, an execut
 
 ![Demo walkthrough](docs/demo.gif)
 
-> The [live demo](https://yuvi-sharma07.github.io/AI-Business-Consultant-Platform/) runs the real React frontend against an in-browser mock of the API, so it needs no server and nothing leaves your browser. Its data was recorded from the real backend running on the demo dataset. Press **Enter Workspace** (the admin login is pre-filled), then try the dashboard, AI chat, forecast and scenario simulator. **Reset demo** in the corner restores the original data. Uploading your own CSV needs the full app: run it with Docker (below).
+> The [live demo](https://yuvi-sharma07.github.io/AI-Business-Consultant-Platform/) runs the real React frontend against an in-browser mock of the API, so it needs no server and nothing leaves your browser. Its data was recorded from the real backend running on the demo dataset. Press **Sign in** (the admin login is pre-filled), then try the overview, Ask the data, Forecast and Scenarios pages. **Reset demo** in the corner restores the original data. Uploading your own CSV needs the full app: run it with Docker (below).
 
 **Stack:** React 19 · TypeScript · Tailwind CSS · Recharts &nbsp;|&nbsp; FastAPI · SQLAlchemy · Pandas · scikit-learn · Celery &nbsp;|&nbsp; PostgreSQL / SQLite · Redis · Docker · Nginx
 
@@ -53,15 +53,15 @@ This starts PostgreSQL, Redis, the FastAPI backend, the Celery worker and the Re
 
 ## Try it with the sample data
 
-1. Go to **Upload Dataset** and upload [`demo/retail_sales_2024_2025.csv`](demo/retail_sales_2024_2025.csv): two years of retail sales across 5 products and 5 regions, with some duplicates and missing values included on purpose.
-2. Review the cleaning report, then open **Summary Dashboard**.
-3. In **AI Consulting Chat**, try:
+1. Go to **Data** and upload [`demo/retail_sales_2024_2025.csv`](demo/retail_sales_2024_2025.csv): two years of retail sales across 5 products and 5 regions, with some duplicates and missing values included on purpose.
+2. Review the cleaning report, then open **Overview**.
+3. In **Ask the data**, try:
    - *Top products by revenue*
    - *Which region generated maximum revenue?*
    - *Monthly trends for Widget Alpha*
-4. In **Predictive Forecast**, choose `sales` and `order_date` and run a 12-month forecast.
-5. In **Scenario Simulator**, move the price and marketing sliders and run the simulation.
-6. Back on the dashboard, click **Generate PDF / PPTX Pack** and download the briefing.
+4. In **Forecast**, choose `sales` and `order_date` and run a 12-month forecast.
+5. In **Scenarios**, move the price and marketing sliders and run the scenario.
+6. Back on **Overview**, click **Generate brief** and download the PDF or the slide deck.
 
 A smaller file, [`sales_data_sample.csv`](sales_data_sample.csv), is also included for quick tests.
 

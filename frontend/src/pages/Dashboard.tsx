@@ -1,30 +1,23 @@
 import React, { useState, useEffect } from "react";
 import { analyticsAPI, reportsAPI } from "../services/api";
-import { 
-  LineChart as ReChartsLine, 
-  BarChart as ReChartsBar, 
-  PieChart as ReChartsPie,
-  Line, 
-  Bar, 
-  Pie, 
-  Cell, 
-  XAxis, 
-  YAxis, 
-  CartesianGrid, 
-  Tooltip, 
-  Legend, 
-  ResponsiveContainer 
-} from "recharts";
-import { 
-  TrendingUp, 
-  DollarSign, 
-  Percent, 
-  BarChart, 
-  FileText, 
-  Sparkles,
-  Download,
-  AlertTriangle
-} from "lucide-react";
+import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from "recharts";
+import { Database, Download, FileText } from "lucide-react";
+import {
+  Page,
+  PageHeader,
+  Card,
+  CardTitle,
+  FigureCaption,
+  EmptyState,
+  Notice,
+  buttonClass,
+  chart,
+  formatMoney,
+  formatCompact,
+  formatPercent,
+  formatPeriod,
+  formatTick,
+} from "../components/ui";
 
 interface DashboardProps {
   selectedDataset: { id: number; name: string } | null;
@@ -47,7 +40,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ selectedDataset }) => {
       setData(summary);
     } catch (err) {
       console.error(err);
-      setError("Failed to compile summary. Check dataset values format.");
+      setError("The overview could not be built from this dataset. Check that it has a date and a numeric sales column");
     } finally {
       setLoading(false);
     }
@@ -81,7 +74,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ selectedDataset }) => {
     } catch (err) {
       console.error(err);
       const detail = (err as any)?.response?.data?.detail ?? (err as Error)?.message;
-      alert(`Error compiling briefing PDF/PPTX.${detail ? `\n\n${detail}` : ""}`);
+      alert(`The brief could not be generated.${detail ? `\n\n${detail}` : ""}`);
     } finally {
       setGeneratingReport(false);
     }
@@ -94,195 +87,179 @@ export const Dashboard: React.FC<DashboardProps> = ({ selectedDataset }) => {
       await reportsAPI.download(reportId, type);
     } catch (err) {
       console.error(err);
-      alert(`Could not download the ${type.toUpperCase()} file.`);
+      alert(`The ${type.toUpperCase()} file could not be downloaded.`);
     } finally {
       setDownloading(null);
     }
   };
 
-  // Recharts color palette
-  const COLORS = ["#6366f1", "#a78bfa", "#f43f5e", "#10b981", "#f59e0b"];
-
   if (!selectedDataset) {
     return (
-      <div className="pl-64 p-8 min-h-screen flex flex-col items-center justify-center bg-slate-950/20 text-center">
-        <AlertTriangle className="w-12 h-12 text-indigo-500 mb-3" />
-        <h1 className="text-xl font-bold text-slate-200">No Active Analytical Dataset</h1>
-        <p className="text-slate-500 text-xs mt-1 max-w-sm">Use the dropdown in the sidebar to activate an imported SQL table, or load a new CSV in the Upload tab.</p>
-      </div>
+      <Page>
+        <PageHeader title="Overview" />
+        <EmptyState icon={Database} title="No dataset selected">
+          Choose a dataset in the sidebar, or upload a CSV on the Data page
+        </EmptyState>
+      </Page>
     );
   }
 
-  return (
-    <div className="pl-64 p-8 min-h-screen bg-slate-950/20 text-slate-100 space-y-8">
-      {/* Page Header */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-3xl font-extrabold text-white tracking-tight">Executive BI Dashboard</h1>
-          <p className="text-slate-400 text-sm mt-1">
-            Analyzing active table: <span className="text-indigo-400 font-mono font-bold">{selectedDataset.name}</span>
-          </p>
-        </div>
+  const trend: any[] = data?.monthly_trend ?? [];
+  const range = trend.length ? `${formatPeriod(trend[0].period)} – ${formatPeriod(trend[trend.length - 1].period)}` : "";
+  const hasProfit = trend[0]?.profit !== undefined;
+  const lastMonth = trend[trend.length - 1];
+  const prevMonth = trend[trend.length - 2];
 
-        <button
-          onClick={handleGenerateReport}
-          disabled={generatingReport || loading}
-          className="flex items-center gap-2 px-4 py-2.5 bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-500 hover:to-violet-500 text-white rounded-xl text-xs font-bold uppercase tracking-wider glow-indigo transition-all disabled:opacity-50"
-        >
-          <Sparkles className="w-4 h-4" />
-          <span>{generatingReport ? "Compiling Briefings..." : "Generate PDF / PPTX Pack"}</span>
-        </button>
-      </div>
+  const regions: any[] = data?.region_performance ?? [];
+  const regionMax = Math.max(...regions.map((r) => r.revenue), 1);
+  const products: any[] = data?.top_products ?? [];
+  const productTotal = products.reduce((sum, p) => sum + p.revenue, 0) || 1;
+
+  return (
+    <Page>
+      <PageHeader
+        eyebrow={selectedDataset.name}
+        title="Overview"
+        description={range ? `Revenue, profit, regions and products, ${range}` : "Revenue, profit, regions and products"}
+        actions={
+          <button type="button" onClick={handleGenerateReport} disabled={generatingReport || loading} className={buttonClass.primary}>
+            <FileText className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
+            {generatingReport ? "Generating brief" : "Generate brief"}
+          </button>
+        }
+      />
 
       {loading ? (
-        <div className="h-96 flex items-center justify-center text-slate-400 text-sm">
-          <span>Compiling business metrics aggregates...</span>
-        </div>
+        <p className="py-24 text-center text-sm text-ink-3">Loading overview</p>
       ) : error ? (
-        <div className="p-6 bg-rose-950/20 border border-rose-900 rounded-xl text-rose-400 text-sm text-center">
-          {error}
-        </div>
+        <Notice tone="error">{error}</Notice>
       ) : data ? (
         <>
-          {/* KPI Counters Grid */}
-          <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
-            {/* KPI 1 */}
-            <div className="glass-card border border-slate-800 rounded-2xl p-5 flex items-center justify-between">
-              <div>
-                <span className="text-[10px] text-slate-400 font-bold uppercase block mb-1">Total Sales Revenue</span>
-                <p className="text-2xl font-extrabold text-white">${data.kpis.total_revenue.toLocaleString(undefined, {maximumFractionDigits: 2})}</p>
-              </div>
-              <div className="w-12 h-12 bg-indigo-500/10 border border-indigo-550/20 rounded-xl flex items-center justify-center text-indigo-400">
-                <DollarSign className="w-5 h-5" />
-              </div>
-            </div>
+          {/* Key figures */}
+          <section aria-label="Key figures" className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+            <Kpi label="Revenue" value={formatMoney(data.kpis.total_revenue)} note={range} />
+            <Kpi label="Profit" value={formatMoney(data.kpis.total_profit)} note={range} />
+            <Kpi label="Profit margin" value={`${data.kpis.profit_margin.toFixed(1)}%`} note="Profit as a share of revenue" />
+            {lastMonth && prevMonth ? (
+              <Kpi
+                label={`Revenue, ${formatPeriod(lastMonth.period)}`}
+                value={formatMoney(lastMonth.revenue)}
+                change={data.kpis.growth_rate}
+                note={`vs ${formatPeriod(prevMonth.period)}`}
+              />
+            ) : (
+              <Kpi label="Month on month" value={formatPercent(data.kpis.growth_rate, 2)} note="Latest month vs the one before" />
+            )}
+          </section>
 
-            {/* KPI 2 */}
-            <div className="glass-card border border-slate-800 rounded-2xl p-5 flex items-center justify-between">
-              <div>
-                <span className="text-[10px] text-slate-400 font-bold uppercase block mb-1">Operating profit</span>
-                <p className="text-2xl font-extrabold text-white">${data.kpis.total_profit.toLocaleString(undefined, {maximumFractionDigits: 2})}</p>
-              </div>
-              <div className="w-12 h-12 bg-emerald-500/10 border border-emerald-555/20 rounded-xl flex items-center justify-center text-emerald-400">
-                <TrendingUp className="w-5 h-5" />
-              </div>
-            </div>
-
-            {/* KPI 3 */}
-            <div className="glass-card border border-slate-800 rounded-2xl p-5 flex items-center justify-between">
-              <div>
-                <span className="text-[10px] text-slate-400 font-bold uppercase block mb-1">Profit margin</span>
-                <p className="text-2xl font-extrabold text-white">{data.kpis.profit_margin.toFixed(1)}%</p>
-              </div>
-              <div className="w-12 h-12 bg-violet-500/10 border border-violet-555/20 rounded-xl flex items-center justify-center text-violet-400">
-                <Percent className="w-5 h-5" />
-              </div>
-            </div>
-
-            {/* KPI 4 */}
-            <div className="glass-card border border-slate-800 rounded-2xl p-5 flex items-center justify-between">
-              <div>
-                <span className="text-[10px] text-slate-400 font-bold uppercase block mb-1">Recent Period Growth</span>
-                <p className={`text-2xl font-extrabold ${data.kpis.growth_rate >= 0 ? "text-emerald-400" : "text-rose-400"}`}>
-                  {data.kpis.growth_rate >= 0 ? "+" : ""}{data.kpis.growth_rate.toFixed(2)}%
-                </p>
-              </div>
-              <div className="w-12 h-12 bg-amber-500/10 border border-amber-555/20 rounded-xl flex items-center justify-center text-amber-400">
-                <BarChart className="w-5 h-5" />
-              </div>
-            </div>
-          </div>
-
-          {/* Charts Row 1: Monthly Trend Line Chart */}
-          <div className="grid grid-cols-1 gap-6">
-            <div className="glass-card border border-slate-800 rounded-2xl p-6">
-              <h2 className="text-md font-bold text-white mb-6">Financial Performance Timeline</h2>
+          {/* Main chart */}
+          <Card>
+            <figure>
+              <CardTitle
+                aside={
+                  <span className="flex items-center gap-4">
+                    <LegendKey color={chart.accent} label="Revenue" />
+                    {hasProfit && <LegendKey color={chart.ink} label="Profit" />}
+                  </span>
+                }
+              >
+                Revenue and profit by month
+              </CardTitle>
               <div className="h-80">
                 <ResponsiveContainer width="100%" height="100%">
-                  <ReChartsLine data={data.monthly_trend}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.05)" />
-                    <XAxis dataKey="period" stroke="#94a3b8" fontSize={11} />
-                    <YAxis stroke="#94a3b8" fontSize={11} />
-                    <Tooltip contentStyle={{ backgroundColor: "#0f172a", border: "1px solid rgba(255,255,255,0.1)" }} />
-                    <Legend />
-                    <Line type="monotone" dataKey="revenue" name="Gross Revenue" stroke="#6366f1" strokeWidth={2.5} activeDot={{ r: 6 }} />
-                    {data.monthly_trend?.[0]?.profit !== undefined && (
-                      <Line type="monotone" dataKey="profit" name="Net Profit" stroke="#10b981" strokeWidth={2} />
-                    )}
-                  </ReChartsLine>
+                  <LineChart data={trend} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
+                    <CartesianGrid vertical={false} stroke={chart.grid} />
+                    <XAxis dataKey="period" tickFormatter={formatTick} tick={chart.tick} tickLine={false} axisLine={{ stroke: chart.grid }} interval="preserveStartEnd" minTickGap={24} />
+                    <YAxis tickFormatter={(v) => `$${formatCompact(Number(v))}`} tick={chart.tick} tickLine={false} axisLine={false} width={56} />
+                    <Tooltip {...chart.tooltip} formatter={(v) => formatMoney(Number(v))} labelFormatter={(l) => formatPeriod(String(l))} />
+                    <Line isAnimationActive={false} type="monotone" dataKey="revenue" name="Revenue" stroke={chart.accent} strokeWidth={2} dot={false} activeDot={{ r: 4 }} />
+                    {hasProfit && <Line isAnimationActive={false} type="monotone" dataKey="profit" name="Profit" stroke={chart.ink} strokeWidth={1.5} dot={false} activeDot={{ r: 3 }} />}
+                  </LineChart>
                 </ResponsiveContainer>
               </div>
-            </div>
+              <FigureCaption n={1}>Monthly revenue and profit, {range}</FigureCaption>
+            </figure>
+          </Card>
+
+          {/* Regions and products */}
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
+            <Card>
+              <figure>
+                <CardTitle>Revenue by region</CardTitle>
+                {regions.length === 0 ? (
+                  <p className="text-sm text-ink-3">This dataset has no region column</p>
+                ) : (
+                  <ol className="flex flex-col gap-4">
+                    {regions.map((r, i) => (
+                      <li key={r.region}>
+                        <div className="mb-1.5 flex items-baseline justify-between gap-4 text-sm">
+                          <span className="text-ink">{r.region}</span>
+                          <span className="tabular text-ink-2">{formatMoney(r.revenue)}</span>
+                        </div>
+                        <div className="h-1.5 rounded-full bg-raised">
+                          <div className="h-1.5 rounded-full" style={{ width: `${(r.revenue / regionMax) * 100}%`, background: i === 0 ? chart.accent : chart.neutral }} />
+                        </div>
+                      </li>
+                    ))}
+                  </ol>
+                )}
+                <FigureCaption n={2}>Total revenue by region, highest first</FigureCaption>
+              </figure>
+            </Card>
+
+            <Card>
+              <CardTitle aside="Top 5 by revenue">Products</CardTitle>
+              {products.length === 0 ? (
+                <p className="text-sm text-ink-3">This dataset has no product column</p>
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="w-full text-sm">
+                    <thead>
+                      <tr className="border-b border-line text-left text-ink-3">
+                        <th scope="col" className="pb-2 font-normal">Product</th>
+                        <th scope="col" className="pb-2 text-right font-normal">Revenue</th>
+                        <th scope="col" className="pb-2 pl-6 font-normal">Share of top 5</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {products.map((p) => {
+                        const share = (p.revenue / productTotal) * 100;
+                        return (
+                          <tr key={p.name} className="border-b border-line last:border-0">
+                            <th scope="row" className="py-3 text-left font-normal text-ink">{p.name}</th>
+                            <td className="tabular py-3 text-right text-ink">{formatMoney(p.revenue)}</td>
+                            <td className="py-3 pl-6">
+                              <div className="flex items-center gap-3">
+                                <div className="h-1.5 w-20 rounded-full bg-raised">
+                                  <div className="h-1.5 rounded-full bg-[#bfb5a6]" style={{ width: `${share}%` }} />
+                                </div>
+                                <span className="tabular text-ink-2">{share.toFixed(1)}%</span>
+                              </div>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </Card>
           </div>
 
-          {/* Charts Row 2: Regional performance & Top products */}
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-            {/* Regional Bar Chart */}
-            <div className="glass-card border border-slate-800 rounded-2xl p-6">
-              <h2 className="text-md font-bold text-white mb-6">Regional Sales Distribution</h2>
-              <div className="h-80">
-                {data.region_performance?.length === 0 ? (
-                  <div className="h-full flex items-center justify-center text-slate-500 text-xs italic">No regional metrics detected in dataset.</div>
-                ) : (
-                  <ResponsiveContainer width="100%" height="100%">
-                    <ReChartsBar data={data.region_performance}>
-                      <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.05)" />
-                      <XAxis dataKey="region" stroke="#94a3b8" fontSize={11} />
-                      <YAxis stroke="#94a3b8" fontSize={11} />
-                      <Tooltip contentStyle={{ backgroundColor: "#0f172a", border: "1px solid rgba(255,255,255,0.1)" }} />
-                      <Bar dataKey="revenue" name="Revenue Contribution" fill="#818cf8" radius={[4, 4, 0, 0]} />
-                    </ReChartsBar>
-                  </ResponsiveContainer>
-                )}
-              </div>
-            </div>
-
-            {/* Top Products Pie Chart */}
-            <div className="glass-card border border-slate-800 rounded-2xl p-6">
-              <h2 className="text-md font-bold text-white mb-6">Top Product Share</h2>
-              <div className="h-80">
-                {data.top_products?.length === 0 ? (
-                  <div className="h-full flex items-center justify-center text-slate-500 text-xs italic">No categorical product values mapped.</div>
-                ) : (
-                  <ResponsiveContainer width="100%" height="100%">
-                    <ReChartsPie>
-                      <Pie
-                        data={data.top_products}
-                        cx="50%"
-                        cy="50%"
-                        innerRadius={60}
-                        outerRadius={100}
-                        paddingAngle={5}
-                        dataKey="revenue"
-                        label={({ name, percent }) => `${name} (${(percent * 100).toFixed(0)}%)`}
-                      >
-                        {data.top_products.map((_: any, index: number) => (
-                          <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
-                        ))}
-                      </Pie>
-                      <Tooltip contentStyle={{ backgroundColor: "#0f172a", border: "1px solid rgba(255,255,255,0.1)" }} />
-                      <Legend verticalAlign="bottom" height={36} />
-                    </ReChartsPie>
-                  </ResponsiveContainer>
-                )}
-              </div>
-            </div>
-          </div>
-
-          {/* Generated Reports List Widget */}
-          <div className="glass-card border border-slate-800 rounded-2xl p-6">
-            <h2 className="text-md font-bold text-white mb-4">Exported Slide Briefs & Executive PDFs</h2>
+          {/* Briefs */}
+          <Card>
+            <CardTitle aside="PDF report and slide deck">Briefs</CardTitle>
             {reports.length === 0 ? (
-              <p className="text-slate-500 text-xs italic">No briefs compiled yet for this table. Click 'Generate PDF / PPTX Pack' above to export reports.</p>
+              <p className="text-sm text-ink-2">No briefs yet. Generate one to get a PDF report and a slide deck for this dataset</p>
             ) : (
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <ul className="flex flex-col">
                 {reports.map((r) => (
-                  <div key={r.id} className="flex items-center justify-between p-4 bg-slate-950/60 border border-slate-800 rounded-xl">
+                  <li key={r.id} className="flex flex-wrap items-center justify-between gap-4 border-b border-line py-3 first:pt-0 last:border-0 last:pb-0">
                     <div className="flex items-center gap-3">
-                      <FileText className="w-8 h-8 text-indigo-400" />
+                      <FileText className="h-4 w-4 text-ink-3" strokeWidth={1.5} aria-hidden="true" />
                       <div>
-                        <p className="text-xs font-bold text-slate-200">{r.title}</p>
-                        <span className="text-[10px] text-slate-400">Created: {new Date(r.created_at).toLocaleDateString()}</span>
+                        <p className="text-sm text-ink">{r.title}</p>
+                        <p className="text-xs text-ink-3">{new Date(r.created_at).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}</p>
                       </div>
                     </div>
                     <div className="flex gap-2">
@@ -290,31 +267,54 @@ export const Dashboard: React.FC<DashboardProps> = ({ selectedDataset }) => {
                         type="button"
                         onClick={() => handleDownload(r.id, "pdf")}
                         disabled={downloading === `${r.id}-pdf`}
-                        className="p-2 bg-slate-900 border border-slate-800 hover:border-indigo-500 text-indigo-400 rounded-lg hover:text-indigo-300 transition duration-200 disabled:opacity-50 disabled:cursor-wait"
+                        className={buttonClass.small}
                         title="Download PDF Document"
-                        aria-label="Download PDF Document"
+                        aria-label="Download PDF report"
                       >
-                        <Download className="w-3.5 h-3.5" />
+                        <Download className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
+                        PDF
                       </button>
                       <button
                         type="button"
                         onClick={() => handleDownload(r.id, "pptx")}
                         disabled={downloading === `${r.id}-pptx`}
-                        className="p-2 bg-slate-900 border border-slate-800 hover:border-violet-500 text-violet-400 rounded-lg hover:text-violet-300 transition duration-200 disabled:opacity-50 disabled:cursor-wait"
+                        className={buttonClass.small}
                         title="Download PowerPoint Presentation"
-                        aria-label="Download PowerPoint Presentation"
+                        aria-label="Download PowerPoint slide deck"
                       >
-                        <Download className="w-3.5 h-3.5" />
+                        <Download className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
+                        PPTX
                       </button>
                     </div>
-                  </div>
+                  </li>
                 ))}
-              </div>
+              </ul>
             )}
-          </div>
+          </Card>
         </>
       ) : null}
-    </div>
+    </Page>
   );
 };
+
+const Kpi: React.FC<{ label: string; value: string; note?: string; change?: number }> = ({ label, value, note, change }) => (
+  <div className="rounded-xl border border-line bg-card px-5 py-5">
+    <p className="text-sm text-ink-2">{label}</p>
+    <p className="tabular mt-3 font-serif text-[32px] leading-none text-ink">{value}</p>
+    <p className="mt-3 text-sm text-ink-3">
+      {change !== undefined && (
+        <span className={`tabular mr-1.5 font-medium ${change >= 0 ? "text-positive" : "text-negative"}`}>{formatPercent(change)}</span>
+      )}
+      {note}
+    </p>
+  </div>
+);
+
+const LegendKey: React.FC<{ color: string; label: string }> = ({ color, label }) => (
+  <span className="flex items-center gap-2">
+    <span className="h-0.5 w-4 rounded-full" style={{ background: color }} aria-hidden="true" />
+    {label}
+  </span>
+);
+
 export default Dashboard;

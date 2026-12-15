@@ -213,7 +213,7 @@ async function route(method: string, path: string, config: InternalAxiosRequestC
     requireRole(user, ["Admin", "Business Analyst", "Manager"]);
     throw new HttpError(
       403,
-      "Uploading files is turned off in the live demo, so nothing leaves your browser. The sample Retail Sales dataset is already loaded: select it under Available Tables to see its cleaning report. Run the app locally to analyse your own CSV."
+      "Uploading files is turned off in the live demo, so nothing leaves your browser. The sample Retail Sales dataset is already loaded: select it under Your datasets to see its cleaning report. Run the app locally to analyse your own CSV."
     );
   }
   if ((m = path.match(/^\/datasets\/(\d+)$/))) {

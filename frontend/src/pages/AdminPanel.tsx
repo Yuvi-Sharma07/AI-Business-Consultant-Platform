@@ -1,11 +1,13 @@
 import React, { useState, useEffect } from "react";
 import { adminAPI } from "../services/api";
-import { 
-  Users, 
-  ShieldAlert, 
-  FileClock, 
-  AlertCircle
-} from "lucide-react";
+import { Page, PageHeader, Card, Notice } from "../components/ui";
+
+const ROOT_ADMIN = "admin@aiconsultant.com";
+
+const tabClass = (active: boolean) =>
+  `-mb-px h-10 border-b-2 px-1 text-sm transition-colors duration-150 ease-out ${
+    active ? "border-ink font-medium text-ink" : "border-transparent text-ink-2 hover:text-ink"
+  }`;
 
 export const AdminPanel: React.FC = () => {
   const [users, setUsers] = useState<any[]>([]);
@@ -27,7 +29,7 @@ export const AdminPanel: React.FC = () => {
       }
     } catch (err) {
       console.error(err);
-      setError("Forbidden. Access restricted to Administrator accounts only.");
+      setError("Only admins can see this page");
     } finally {
       setLoading(false);
     }
@@ -45,7 +47,7 @@ export const AdminPanel: React.FC = () => {
       setUsers(usersData);
     } catch (err) {
       console.error(err);
-      alert("Failed to update user parameters.");
+      alert("The role could not be changed.");
     }
   };
 
@@ -55,140 +57,116 @@ export const AdminPanel: React.FC = () => {
       const usersData = await adminAPI.getUsers();
       setUsers(usersData);
     } catch (err) {
-       console.error(err);
-       alert("Failed to adjust account active status.");
+      console.error(err);
+      alert("The account status could not be changed.");
     }
   };
 
+  const dateTime = (v: string) =>
+    new Date(v).toLocaleString("en-US", { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" });
+
   return (
-    <div className="pl-64 p-8 min-h-screen bg-slate-950/20 text-slate-100 space-y-8">
-      {/* Header */}
-      <div>
-        <h1 className="text-3xl font-extrabold text-white tracking-tight flex items-center gap-2">
-          <ShieldAlert className="w-8 h-8 text-rose-500" />
-          <span>Governance & Administration</span>
-        </h1>
-        <p className="text-slate-400 text-sm mt-1">
-          Manage corporate workspace profiles, adjust authorization levels, and audit system log trails.
-        </p>
-      </div>
+    <Page>
+      <PageHeader title="Users and audit log" description="Change roles, suspend accounts and see every action taken in the workspace" />
 
-      {/* Tabs */}
-      <div className="flex border-b border-slate-800">
-        <button
-          onClick={() => setActiveTab("users")}
-          className={`flex items-center gap-2 px-6 py-3 border-b-2 text-sm font-medium transition ${
-            activeTab === "users" 
-              ? "border-indigo-500 text-indigo-400" 
-              : "border-transparent text-slate-400 hover:text-slate-200"
-          }`}
-        >
-          <Users className="w-4 h-4" />
-          <span>Workspace Users</span>
+      <div role="tablist" aria-label="Administration" className="flex gap-6 border-b border-line">
+        <button type="button" role="tab" aria-selected={activeTab === "users"} onClick={() => setActiveTab("users")} className={tabClass(activeTab === "users")}>
+          Users
         </button>
-
-        <button
-          onClick={() => setActiveTab("audits")}
-          className={`flex items-center gap-2 px-6 py-3 border-b-2 text-sm font-medium transition ${
-            activeTab === "audits" 
-              ? "border-indigo-500 text-indigo-400" 
-              : "border-transparent text-slate-400 hover:text-slate-200"
-          }`}
-        >
-          <FileClock className="w-4 h-4" />
-          <span>Audit Log Trails</span>
+        <button type="button" role="tab" aria-selected={activeTab === "audits"} onClick={() => setActiveTab("audits")} className={tabClass(activeTab === "audits")}>
+          Audit log
         </button>
       </div>
 
       {error ? (
-        <div className="p-6 bg-rose-950/20 border border-rose-900/60 text-rose-400 text-xs rounded-xl flex items-center gap-3">
-          <AlertCircle className="w-5 h-5 shrink-0" />
-          <span>{error}</span>
-        </div>
+        <Notice tone="error">{error}</Notice>
       ) : loading ? (
-        <div className="h-64 flex items-center justify-center text-slate-500 text-sm">
-          Loading audit metadata details...
-        </div>
+        <p className="py-16 text-center text-sm text-ink-3">Loading</p>
       ) : (
-        <div className="glass-card border border-slate-800 rounded-2xl p-6">
+        <Card className="overflow-x-auto p-0">
           {activeTab === "users" ? (
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs border-collapse">
-                <thead>
-                  <tr className="bg-slate-900 text-slate-400 font-bold border-b border-slate-800">
-                    <th className="p-4">Profile Name</th>
-                    <th className="p-4">Corporate Email</th>
-                    <th className="p-4">Account Access Role</th>
-                    <th className="p-4">Active Status</th>
-                    <th className="p-4">Authorized On</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-800">
-                  {users.map((u) => (
-                    <tr key={u.id} className="hover:bg-slate-900/40">
-                      <td className="p-4 text-slate-250 font-bold">{u.name}</td>
-                      <td className="p-4 text-slate-400 font-mono">{u.email}</td>
-                      <td className="p-4">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="border-b border-line text-left text-ink-3">
+                  <th scope="col" className="px-6 py-3 font-normal">Name</th>
+                  <th scope="col" className="px-6 py-3 font-normal">Email</th>
+                  <th scope="col" className="px-6 py-3 font-normal">Role</th>
+                  <th scope="col" className="px-6 py-3 font-normal">Status</th>
+                  <th scope="col" className="px-6 py-3 font-normal">Joined</th>
+                </tr>
+              </thead>
+              <tbody>
+                {users.map((u) => {
+                  const locked = u.email === ROOT_ADMIN;
+                  return (
+                    <tr key={u.id} className="border-b border-line last:border-0">
+                      <th scope="row" className="px-6 py-3 text-left font-medium text-ink">{u.name}</th>
+                      <td className="px-6 py-3 text-ink-2">{u.email}</td>
+                      <td className="px-6 py-3">
                         <select
                           value={u.role}
-                          disabled={u.email === "admin@aiconsultant.com"} // Lock root admin
+                          disabled={locked}
+                          aria-label={`Role for ${u.name}`}
                           onChange={(e) => handleRoleChange(u.id, e.target.value, u.is_active)}
-                          className="bg-slate-950 border border-slate-800 focus:border-indigo-500 rounded px-2 py-1 text-slate-300 text-xs cursor-pointer disabled:opacity-50"
+                          className="h-8 cursor-pointer rounded-lg border border-line-strong bg-card px-2 text-sm text-ink focus:border-accent focus:outline-none disabled:cursor-not-allowed disabled:opacity-60"
                         >
                           <option value="Admin">Admin</option>
-                          <option value="Business Analyst">Business Analyst</option>
+                          <option value="Business Analyst">Business analyst</option>
                           <option value="Manager">Manager</option>
                           <option value="Viewer">Viewer</option>
                         </select>
                       </td>
-                      <td className="p-4">
-                        <label className="relative inline-flex items-center cursor-pointer">
-                          <input 
-                            type="checkbox" 
-                            checked={u.is_active} 
-                            disabled={u.email === "admin@aiconsultant.com"} // Lock root admin
+                      <td className="px-6 py-3">
+                        <label className={`inline-flex items-center gap-2.5 ${locked ? "cursor-not-allowed opacity-60" : "cursor-pointer"}`}>
+                          <input
+                            type="checkbox"
+                            checked={u.is_active}
+                            disabled={locked}
                             onChange={() => handleStatusToggle(u.id, u.role, u.is_active)}
-                            className="sr-only peer"
+                            className="peer sr-only"
                           />
-                          <div className="w-9 h-5 bg-slate-800 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-slate-400 after:border-slate-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-indigo-600 peer-checked:after:bg-white"></div>
-                          <span className="ml-2 text-slate-300 font-semibold">{u.is_active ? "Active" : "Suspended"}</span>
+                          <span
+                            aria-hidden="true"
+                            className="relative h-5 w-9 rounded-full bg-raised ring-1 ring-inset ring-line-strong transition-colors duration-150 ease-out after:absolute after:left-0.5 after:top-0.5 after:h-4 after:w-4 after:rounded-full after:bg-card after:shadow-[0_1px_2px_rgba(0,0,0,0.15)] after:transition-transform after:duration-150 after:ease-out peer-checked:bg-ink peer-checked:ring-ink peer-checked:after:translate-x-4 peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-accent"
+                          />
+                          <span className="text-ink-2">{u.is_active ? "Active" : "Suspended"}</span>
                         </label>
                       </td>
-                      <td className="p-4 text-slate-400 font-mono">{new Date(u.created_at).toLocaleDateString()}</td>
+                      <td className="tabular px-6 py-3 text-ink-2">
+                        {new Date(u.created_at).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}
+                      </td>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                  );
+                })}
+              </tbody>
+            </table>
           ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs border-collapse">
-                <thead>
-                  <tr className="bg-slate-900 text-slate-400 font-bold border-b border-slate-800">
-                    <th className="p-4">ID Trace</th>
-                    <th className="p-4">Operator User ID</th>
-                    <th className="p-4">Action Event Description</th>
-                    <th className="p-4">Impacted Database Area</th>
-                    <th className="p-4">Execution Time</th>
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="border-b border-line text-left text-ink-3">
+                  <th scope="col" className="w-16 px-6 py-3 font-normal">#</th>
+                  <th scope="col" className="px-6 py-3 font-normal">User</th>
+                  <th scope="col" className="px-6 py-3 font-normal">Action</th>
+                  <th scope="col" className="px-6 py-3 font-normal">Area</th>
+                  <th scope="col" className="px-6 py-3 font-normal">Time</th>
+                </tr>
+              </thead>
+              <tbody>
+                {auditLogs.map((log) => (
+                  <tr key={log.id} className="border-b border-line last:border-0">
+                    <td className="tabular px-6 py-3 text-ink-3">{log.id}</td>
+                    <td className="px-6 py-3 text-ink-2">User {log.user_id}</td>
+                    <th scope="row" className="px-6 py-3 text-left font-normal text-ink">{log.action}</th>
+                    <td className="px-6 py-3 font-mono text-[13px] text-ink-3">{log.target_table || "system"}</td>
+                    <td className="tabular whitespace-nowrap px-6 py-3 text-ink-2">{dateTime(log.created_at)}</td>
                   </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-800">
-                  {auditLogs.map((log) => (
-                    <tr key={log.id} className="hover:bg-slate-900/40">
-                      <td className="p-4 text-slate-500 font-mono">{log.id}</td>
-                      <td className="p-4 text-slate-400 font-bold">User #{log.user_id}</td>
-                      <td className="p-4 text-slate-250 font-semibold">{log.action}</td>
-                      <td className="p-4 text-slate-400 font-mono">{log.target_table || "SYSTEM"}</td>
-                      <td className="p-4 text-slate-400 font-mono">{new Date(log.created_at).toLocaleString()}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                ))}
+              </tbody>
+            </table>
           )}
-        </div>
+        </Card>
       )}
-    </div>
+    </Page>
   );
 };
 export default AdminPanel;

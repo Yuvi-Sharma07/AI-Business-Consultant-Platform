@@ -20,9 +20,11 @@ const DemoBar: React.FC = () => {
     window.location.reload();
   };
   return (
-    <div className="fixed bottom-4 right-4 z-50 flex items-center gap-3 rounded-full border border-slate-700 bg-slate-900/95 px-4 py-2 text-xs text-slate-300 shadow-lg">
-      <span><span className="font-semibold text-indigo-300">Live demo</span> · sample data, runs in your browser</span>
-      <button type="button" onClick={reset} className="cursor-pointer font-semibold text-white underline underline-offset-2 hover:opacity-80">
+    <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b border-line bg-card px-4 py-2.5 text-sm text-ink-2 lg:fixed lg:right-4 lg:top-4 lg:z-50 lg:rounded-lg lg:border lg:border-line-strong lg:shadow-[0_8px_24px_rgba(0,0,0,0.06)]">
+      <span>
+        <span className="font-medium text-ink">Live demo</span> · sample data, runs in your browser
+      </span>
+      <button type="button" onClick={reset} className="font-medium text-accent underline underline-offset-4 transition-colors duration-150 ease-out hover:text-accent-hover">
         Reset demo
       </button>
     </div>
@@ -85,8 +87,8 @@ export const App: React.FC = () => {
 
   if (loading) {
     return (
-      <div className="w-screen h-screen bg-slate-950 flex items-center justify-center text-slate-400 text-sm">
-        <span>Initializing Enterprise Workspace Environment...</span>
+      <div className="flex h-screen w-screen items-center justify-center text-sm text-ink-3">
+        <span>Loading workspace</span>
       </div>
     );
   }
@@ -101,7 +103,7 @@ export const App: React.FC = () => {
           <Route path="*" element={<Navigate to="/login" replace />} />
         </Routes>
       ) : (
-        <div className="min-h-screen bg-gradient-to-br from-slate-950 via-slate-900 to-slate-950 text-slate-100 flex">
+        <div className="min-h-screen">
           {/* Nav Sidebar */}
           <Sidebar 
             user={user} 
@@ -110,8 +112,8 @@ export const App: React.FC = () => {
             onSelectDataset={setSelectedDataset}
           />
           
-          {/* Main Workspace Frame */}
-          <div className="flex-1">
+          {/* Pages pad themselves past the fixed sidebar */}
+          <div>
             <Routes>
               <Route path="/" element={<Dashboard selectedDataset={selectedDataset} />} />
               <Route 
