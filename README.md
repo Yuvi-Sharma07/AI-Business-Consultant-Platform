@@ -1,128 +1,158 @@
-# AI Business Consultant Platform – Enterprise BI & GenAI Suite
+# AI Business Consultant Platform
 
-An enterprise-grade SaaS business intelligence (BI) and generative AI analytics application. The platform replicates the experience of having a McKinsey/Bain/BCG consultant paired with interactive Tableau dashboard interfaces and an AI assistant.
+Upload a sales CSV and get an automated business review: cleaned data, an executive KPI dashboard, plain-English questions answered with SQL, 12-month forecasts, what-if pricing scenarios, and downloadable PDF / PowerPoint briefings.
 
----
+![Demo walkthrough](docs/demo.gif)
 
-## Technical Stack & Architecture
-
-- **Clean Architecture**: Repository Pattern, Service Layer, and Dependency Injection.
-- **Frontend**: React, TypeScript, Tailwind CSS, TanStack Query, React Router, Recharts.
-- **Backend**: FastAPI, Python, SQLAlchemy, Alembic, JWT, Role-Based Access Control (RBAC).
-- **Deployment**: Docker, Docker Compose, Nginx.
-- **Analytics & AI**: NumPy, Pandas, Scikit-learn (Ridge time-series forecasts), OpenAI API / Gemini API (Heuristics fallback if keys are missing).
+**Stack:** React 19 · TypeScript · Tailwind CSS · Recharts &nbsp;|&nbsp; FastAPI · SQLAlchemy · Pandas · scikit-learn · Celery &nbsp;|&nbsp; PostgreSQL / SQLite · Redis · Docker · Nginx
 
 ---
 
-## Directory Structure
+## Features
 
-```text
-├── backend/
-│   ├── app/
-│   │   ├── api/          # FastAPI Route controllers and Dependencies (RBAC check)
-│   │   ├── core/         # DB session, Config, Security utils
-│   │   ├── models/       # SQLAlchemy models (User, Dataset, Report, Chart, etc.)
-│   │   ├── repositories/ # Generic Base repository operations
-│   │   ├── schemas/      # Pydantic validation DTOs
-│   │   └── services/     # Cleaning, AI text-to-SQL, ML Forecasts, PPTX briefs
-│   ├── tests/            # Pytest test scripts
-│   ├── Dockerfile
-│   ├── requirements.txt
-│   └── main.py           # FastAPI entrypoint & admin account seeding hook
-├── frontend/
-│   ├── src/
-│   │   ├── components/   # Reusable UI widgets
-│   │   ├── pages/        # Dashboard, AI Chat, Upload panel, Admin console
-│   │   ├── services/     # Axios client connectors
-│   │   ├── App.tsx       # Auth routers & session initializer
-│   │   └── index.css     # Design tokens & glassmorphism utilities
-│   ├── Dockerfile
-│   ├── package.json
-│   └── nginx.conf        # Production SPA server settings
-├── docker-compose.yml    # Full local orchestration configurations
-├── sales_data_sample.csv # Testing dataset containing duplicates & nulls
-└── .env                  # Environment secrets configs
+| | |
+|---|---|
+| **Automated data cleaning** | Removes duplicates, imputes missing values, clips outliers, normalises column names and infers SQL types, with a full report of every change. |
+| **Executive dashboard** | Revenue, profit, margin and growth KPIs, monthly trend, regional and product breakdowns. |
+| **AI consulting chat** | Ask questions in plain English ("top products by revenue"). They are translated to read-only SQL (Gemini or OpenAI if a key is set, otherwise a built-in parser), run on your data and charted. |
+| **Forecasting** | Ridge-regression trend + seasonality model with confidence bounds and error metrics (MAE, RMSE). |
+| **Scenario simulator** | Adjust price, marketing spend and discount to see the projected revenue impact. |
+| **PDF & PowerPoint briefings** | Generated in the background by a Celery worker and downloadable from the dashboard. |
+| **Access control & auditing** | JWT authentication, four roles (Admin, Manager, Business Analyst, Viewer) and an audit trail of every action. |
+
+## Screenshots
+
+| Data cleaning report | Executive dashboard |
+|---|---|
+| ![Data cleaning](docs/screenshots/02-upload-cleaning.jpg) | ![Dashboard](docs/screenshots/03-dashboard.jpg) |
+| **AI consulting chat** | **Forecasting** |
+| ![AI chat](docs/screenshots/04-ai-chat.jpg) | ![Forecast](docs/screenshots/05-forecast.jpg) |
+| **What-if scenarios** | **Admin & audit log** |
+| ![Scenario simulator](docs/screenshots/06-scenario.jpg) | ![Audit log](docs/screenshots/07-admin-audit.jpg) |
+
+---
+
+## Quick start (Docker)
+
+```bash
+docker compose up --build
 ```
 
+Open <http://localhost> and sign in with:
+
+- **Email:** `admin@aiconsultant.com`
+- **Password:** `AdminPass123!`
+
+This starts PostgreSQL, Redis, the FastAPI backend, the Celery worker and the React app behind Nginx.
+
+## Try the demo
+
+1. Go to **Upload Dataset** and upload [`demo/retail_sales_2024_2025.csv`](demo/retail_sales_2024_2025.csv): two years of retail sales across 5 products and 5 regions, with some duplicates and missing values included on purpose.
+2. Review the cleaning report, then open **Summary Dashboard**.
+3. In **AI Consulting Chat**, try:
+   - *Top products by revenue*
+   - *Which region generated maximum revenue?*
+   - *Monthly trends for Widget Alpha*
+4. In **Predictive Forecast**, choose `sales` and `order_date` and run a 12-month forecast.
+5. In **Scenario Simulator**, move the price and marketing sliders and run the simulation.
+6. Back on the dashboard, click **Generate PDF / PPTX Pack** and download the briefing.
+
+A smaller file, [`sales_data_sample.csv`](sales_data_sample.csv), is also included for quick tests.
+
 ---
 
-## Configuration (`.env`)
+## Local development
 
-A default `.env` file has been generated in the root. 
+Requires Python 3.11+ and Node.js 20.19+.
 
-Key environment variables:
-- `DATABASE_URL`: SQLite local string `sqlite:///./app.db` or PostgreSQL in Docker.
-- `INITIAL_ADMIN_EMAIL`: `admin@aiconsultant.com`
-- `INITIAL_ADMIN_PASSWORD`: `AdminPass123!`
-- `GEMINI_API_KEY` / `OPENAI_API_KEY`: API keys for GenAI Text-to-SQL parsing. (Fallbacks to heuristics if empty).
-- `CELERY_TASK_ALWAYS_EAGER`: `true` (default) runs background jobs such as report generation inline, so no Redis or worker is needed locally. Set to `false` to send them to a Celery worker via `CELERY_BROKER_URL` (Docker does this).
+**1. Backend** (from the repository root):
 
----
-
-## Local Development Setup
-
-### 1. Backend Server Setup
-From the root folder, execute:
-```powershell
-# Create virtual environment
+```bash
 python -m venv venv
-venv\Scripts\activate
-
-# Install libraries
+source venv/bin/activate        # Windows: venv\Scripts\activate
 pip install -r backend/requirements.txt
-
-# Start local server
-uvicorn backend.main:app --reload --host 127.0.0.1 --port 8000
-```
-Swagger UI will be hosted at `http://127.0.0.1:8000/docs`.
-
-Optional: to run report generation on a real background worker instead of inline, start Redis, set `CELERY_TASK_ALWAYS_EAGER=false`, and from the root folder run:
-```powershell
-celery -A backend.app.tasks.worker:celery_app worker --loglevel=info
+cp .env.example .env            # optional, defaults work out of the box
+uvicorn backend.main:app --reload --port 8000
 ```
 
-### 2. Frontend React Client Setup
-From the root folder, open a new shell and execute:
-```powershell
+API docs: <http://localhost:8000/docs>
+
+**2. Frontend** (in a second terminal):
+
+```bash
 cd frontend
 npm install
 npm run dev
 ```
-The React development server will start at `http://localhost:5173`.
 
----
+Open <http://localhost:5173>. The dev server forwards `/api` requests to the backend on port 8000.
 
-## Running inside Docker
+Locally, SQLite is used and background jobs run inline, so you do not need PostgreSQL or Redis.
 
-Run the entire suite (PostgreSQL, Redis, Celery, Backend, Frontend Nginx):
+**Optional: run report generation on a real worker.** Start Redis, set `CELERY_TASK_ALWAYS_EAGER=false` in `.env`, restart the backend, and run:
+
 ```bash
-docker-compose up --build
+celery -A backend.app.tasks.worker:celery_app worker --loglevel=info
 ```
-The application will be hosted at `http://localhost`.
+
+## Tests
+
+```bash
+pytest
+```
+
+Run from the repository root. The tests use a temporary database.
 
 ---
 
-## Running Unit Tests
+## Configuration
 
-Execute Pytest in the backend folder:
-```powershell
-pytest backend/tests/
+Settings are read from environment variables or a `.env` file in the repository root. See [`.env.example`](.env.example).
+
+| Variable | Default | Description |
+|---|---|---|
+| `DATABASE_URL` | `sqlite:///./app.db` | SQLAlchemy URL. Docker uses PostgreSQL. |
+| `JWT_SECRET` | dev value | **Change for any shared deployment.** |
+| `INITIAL_ADMIN_EMAIL` / `INITIAL_ADMIN_PASSWORD` | see above | Admin account created on first start. |
+| `GEMINI_API_KEY` / `OPENAI_API_KEY` | empty | Optional LLMs for Text-to-SQL; falls back to a rule-based parser. |
+| `CELERY_TASK_ALWAYS_EAGER` | `true` | `true` runs background jobs inline; Docker sets `false` to use the worker. |
+| `CELERY_BROKER_URL` / `CELERY_RESULT_BACKEND` | `redis://localhost:6379/0` | Redis used by Celery. |
+| `VITE_API_URL` (frontend build) | `/api` | Set only if the API is served from a different host. |
+
+> The database password and JWT secret in `docker-compose.yml` are for local use only. Replace them before deploying anywhere public.
+
+## Project structure
+
+```text
+├── backend/
+│   ├── app/
+│   │   ├── api/           # FastAPI routes + auth/role dependencies
+│   │   ├── core/          # settings, database, security
+│   │   ├── models/        # SQLAlchemy models
+│   │   ├── repositories/  # data-access layer
+│   │   ├── schemas/       # Pydantic request/response models
+│   │   ├── services/      # cleaning, analytics, Text-to-SQL, forecasting, reports
+│   │   └── tasks/         # Celery app and background tasks
+│   ├── tests/
+│   └── main.py            # app entry point
+├── frontend/
+│   └── src/
+│       ├── components/    # sidebar
+│       ├── pages/         # dashboard, upload, chat, forecast, simulator, admin
+│       └── services/      # API client
+├── demo/                  # demo dataset
+├── docs/                  # screenshots and demo GIF
+└── docker-compose.yml
 ```
 
----
+## API overview
 
-## Access & Evaluation Walkthrough
+All endpoints are under `/api` and, except login and register, need a `Bearer` token. Full interactive docs are at `/docs`.
 
-1. Go to the frontend client at `http://localhost:5173`.
-2. Sign in using the default Administrator credentials:
-   - **Email**: `admin@aiconsultant.com`
-   - **Password**: `AdminPass123!`
-3. Navigate to **Upload Dataset** -> Choose `sales_data_sample.csv` (located in the root) -> click **Upload & Analyze**.
-4. Review the automated data cleaning diagnostics (showing the duplicates and nulls capped/imputed).
-5. Switch to **Summary Dashboard** to view KPIs, product distribution pie charts, and monthly trends.
-6. Enter **AI Consulting Chatroom** and ask natural language queries:
-   - *"Top products by revenue"*
-   - *"Which region generated maximum revenue?"*
-   - *"Monthly trends for Widget Alpha"*
-7. Review the **What-If Scenario Simulator** adjusting price and marketing sliders to inspect projected volume elasticity changes.
-8. Compile briefings and download PDF reports or PowerPoint slide packs.
+| Area | Endpoints |
+|---|---|
+| Auth | `POST /auth/register`, `POST /auth/login`, `POST /auth/refresh`, `GET /auth/me` |
+| Datasets | `POST /datasets/upload`, `GET /datasets`, `GET /datasets/{id}`, `DELETE /datasets/{id}` |
+| Analytics | `GET /analytics/{id}/summary`, `POST /analytics/{id}/query`, `POST /analytics/{id}/forecast`, `POST /analytics/{id}/simulate` |
+| Reports | `POST /reports/{dataset_id}/generate` → task id, `GET /reports/tasks/{task_id}`, `GET /reports`, `GET /reports/download/{pdf\|pptx}/{id}` |
+| Admin | `GET /admin/users`, `PUT /admin/users/{id}`, `GET /admin/audit-logs`, `GET /admin/notifications` |
