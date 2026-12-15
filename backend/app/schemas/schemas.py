@@ -94,6 +94,12 @@ class ReportOut(BaseModel):
     class Config:
         from_attributes = True
 
+class ReportTaskOut(BaseModel):
+    task_id: str
+    status: str  # PENDING, STARTED, RETRY, SUCCESS or FAILURE
+    report_id: Optional[int] = None
+    error: Optional[str] = None
+
 # Audit Log Schemas
 class AuditLogOut(BaseModel):
     id: int

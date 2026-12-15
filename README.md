@@ -55,6 +55,7 @@ Key environment variables:
 - `INITIAL_ADMIN_EMAIL`: `admin@aiconsultant.com`
 - `INITIAL_ADMIN_PASSWORD`: `AdminPass123!`
 - `GEMINI_API_KEY` / `OPENAI_API_KEY`: API keys for GenAI Text-to-SQL parsing. (Fallbacks to heuristics if empty).
+- `CELERY_TASK_ALWAYS_EAGER`: `true` (default) runs background jobs such as report generation inline, so no Redis or worker is needed locally. Set to `false` to send them to a Celery worker via `CELERY_BROKER_URL` (Docker does this).
 
 ---
 
@@ -75,11 +76,16 @@ uvicorn backend.main:app --reload --host 127.0.0.1 --port 8000
 ```
 Swagger UI will be hosted at `http://127.0.0.1:8000/docs`.
 
+Optional: to run report generation on a real background worker instead of inline, start Redis, set `CELERY_TASK_ALWAYS_EAGER=false`, and from the root folder run:
+```powershell
+celery -A backend.app.tasks.worker:celery_app worker --loglevel=info
+```
+
 ### 2. Frontend React Client Setup
 From the root folder, open a new shell and execute:
 ```powershell
 cd frontend
-npm install --legacy-peer-deps
+npm install
 npm run dev
 ```
 The React development server will start at `http://localhost:5173`.

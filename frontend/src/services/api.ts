@@ -93,10 +93,29 @@ export const analyticsAPI = {
 };
 
 // Reports Services
+export interface ReportTask {
+  task_id: string;
+  status: "PENDING" | "STARTED" | "RETRY" | "SUCCESS" | "FAILURE";
+  report_id?: number | null;
+  error?: string | null;
+}
+
 export const reportsAPI = {
-  generate: async (datasetId: number) => {
-    const res = await api.post(`/reports/${datasetId}/generate`);
-    return res.data;
+  // Queues generation on the Celery worker and resolves once it finishes.
+  generate: async (datasetId: number, { intervalMs = 1500, timeoutMs = 180000 } = {}) => {
+    let task: ReportTask = (await api.post(`/reports/${datasetId}/generate`)).data;
+    const deadline = Date.now() + timeoutMs;
+    while (task.status !== "SUCCESS" && task.status !== "FAILURE") {
+      if (Date.now() > deadline) {
+        throw new Error("Report generation is taking longer than expected. Check back shortly.");
+      }
+      await new Promise((resolve) => setTimeout(resolve, intervalMs));
+      task = (await api.get(`/reports/tasks/${task.task_id}`)).data;
+    }
+    if (task.status === "FAILURE") {
+      throw new Error(task.error || "Report generation failed.");
+    }
+    return task;
   },
   list: async () => {
     const res = await api.get("/reports");

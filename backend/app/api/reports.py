@@ -1,81 +1,56 @@
 import os
+from celery.result import AsyncResult
 from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.responses import FileResponse
 from sqlalchemy.orm import Session
 from backend.app.api.deps import get_db, get_current_user
-from backend.app.schemas.schemas import ReportOut
-from backend.app.models.models import User, Report
-from backend.app.repositories.repositories import dataset_repo, report_repo, audit_log_repo
-from backend.app.services.analysis_service import analysis_service
-from backend.app.services.report_generator import ReportGenerator
+from backend.app.schemas.schemas import ReportOut, ReportTaskOut
+from backend.app.models.models import User
+from backend.app.repositories.repositories import dataset_repo, report_repo
+from backend.app.tasks.worker import celery_app, generate_report
 
 router = APIRouter()
 
-@router.post("/{dataset_id}/generate", response_model=ReportOut)
+@router.post(
+    "/{dataset_id}/generate",
+    response_model=ReportTaskOut,
+    status_code=status.HTTP_202_ACCEPTED
+)
 def generate_briefing_reports(
     dataset_id: int,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ):
-    """Compiles dashboard analytical summaries and generates PDF and PPTX slides."""
+    """Queues PDF and PPTX briefing generation on the Celery worker.
+    Poll GET /reports/tasks/{task_id} until status is SUCCESS or FAILURE."""
     dataset = dataset_repo.get(db, id=dataset_id)
     if not dataset:
         raise HTTPException(status_code=404, detail="Dataset not found")
-        
+
     try:
-        # 1. Fetch analysis details
-        analysis = analysis_service.get_summary_analytics(
-            dataset.dynamic_table_name, 
-            dataset.schema_definition
-        )
-        
-        kpis = analysis["kpis"]
-        top_products = analysis["top_products"]
-        
-        # Consultant standard items
-        insights = [
-            f"Total computed sales stands at ${kpis['total_revenue']:,.2f} with profit margins averaging {kpis['profit_margin']:.1f}%.",
-            f"Top performing product segment '{top_products[0]['name'] if top_products else 'N/A'}' is the leading driver of top-line revenue.",
-            f"Recent trends indicate monthly growth rate indexing at {kpis['growth_rate']:+.1f}%."
-        ]
-        
-        recommendations = [
-            "Initiate dynamic inventory staging based on high volume product clusters.",
-            "Reallocate marketing allocations from trailing categories to prime drivers.",
-            "Develop regional pricing models to offset logistics/operational margins."
-        ]
-        
-        # 2. Invoke PDF and PPTX compilation
-        pdf_path = ReportGenerator.generate_pdf(
-            dataset.name, kpis, top_products, recommendations, insights
-        )
-        
-        pptx_path = ReportGenerator.generate_pptx(
-            dataset.name, kpis, top_products, recommendations
-        )
-        
-        # 3. Create Report record
-        report = Report(
-            dataset_id=dataset_id,
-            user_id=current_user.id,
-            title=f"Executive Briefing: {dataset.name}",
-            summary=f"Automated business brief compiled for {dataset.name}.",
-            insights=insights,
-            recommendations=recommendations,
-            pdf_path=os.path.basename(pdf_path),
-            pptx_path=os.path.basename(pptx_path)
-        )
-        
-        saved_report = report_repo.create(db, obj_in=report)
-        audit_log_repo.log(db, user_id=current_user.id, action=f"GENERATE_REPORT: {report.title}", target_table="reports")
-        
-        return saved_report
-        
+        result = generate_report.delay(dataset_id, current_user.id)
     except Exception as e:
         raise HTTPException(
-            status_code=500,
-            detail=f"Failed to generate briefing reports: {str(e)}"
+            status_code=503,
+            detail=f"Report queue unavailable: {str(e)}"
         )
+    return _task_out(result)
+
+@router.get("/tasks/{task_id}", response_model=ReportTaskOut)
+def get_report_task_status(
+    task_id: str,
+    current_user: User = Depends(get_current_user)
+):
+    """Returns the progress of a queued report generation task."""
+    return _task_out(AsyncResult(task_id, app=celery_app))
+
+def _task_out(result) -> ReportTaskOut:
+    out = ReportTaskOut(task_id=result.id, status=result.status)
+    if result.successful():
+        out.report_id = result.result["report_id"]
+    elif result.failed():
+        out.error = f"Failed to generate briefing reports: {result.result}"
+    return out
 
 @router.get("", response_model=list[ReportOut])
 def get_reports(

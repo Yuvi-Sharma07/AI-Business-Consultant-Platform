@@ -80,7 +80,8 @@ export const Dashboard: React.FC<DashboardProps> = ({ selectedDataset }) => {
       fetchReports();
     } catch (err) {
       console.error(err);
-      alert("Error compiling briefing PDF/PPTX.");
+      const detail = (err as any)?.response?.data?.detail ?? (err as Error)?.message;
+      alert(`Error compiling briefing PDF/PPTX.${detail ? `\n\n${detail}` : ""}`);
     } finally {
       setGeneratingReport(false);
     }

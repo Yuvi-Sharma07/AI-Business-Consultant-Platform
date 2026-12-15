@@ -62,3 +62,34 @@ def test_cleaning_service(tmp_path):
     # Column names normalized to lower snake_case
     assert "order_date" in cleaned_df.columns
     assert "sales" in cleaned_df.columns
+
+# 5. Report generation runs through the Celery task (inline in eager mode)
+def test_generate_report_task(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)  # uploads/ and exports/ are written to the working dir
+    sample_csv = os.path.join(os.path.dirname(__file__), "..", "..", "sales_data_sample.csv")
+
+    with TestClient(app) as c:  # context manager runs startup (tables + admin seed)
+        login = c.post("/api/auth/login", json={
+            "email": "admin@aiconsultant.com", "password": "AdminPass123!"
+        })
+        assert login.status_code == 200
+        headers = {"Authorization": f"Bearer {login.json()['access_token']}"}
+
+        with open(sample_csv, "rb") as f:
+            upload = c.post("/api/datasets/upload", headers=headers,
+                            data={"name": "sales"}, files={"file": ("sales.csv", f, "text/csv")})
+        assert upload.status_code == 201
+        dataset_id = upload.json()["id"]
+
+        queued = c.post(f"/api/reports/{dataset_id}/generate", headers=headers)
+        assert queued.status_code == 202
+        task = queued.json()
+        assert task["status"] == "SUCCESS", task
+        assert task["report_id"]
+
+        pdf = c.get(f"/api/reports/download/pdf/{task['report_id']}", headers=headers)
+        assert pdf.status_code == 200
+        assert pdf.content.startswith(b"%PDF")
+
+        missing = c.post("/api/reports/999999/generate", headers=headers)
+        assert missing.status_code == 404

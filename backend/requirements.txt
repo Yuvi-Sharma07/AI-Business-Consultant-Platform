@@ -17,6 +17,7 @@ reportlab
 openai
 google-generativeai
 jinja2
+celery[redis]
 pytest
 httpx
 python-dotenv
