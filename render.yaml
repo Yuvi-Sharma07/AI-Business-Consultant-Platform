@@ -1,0 +1,11 @@
+# One-click deploy on Render: https://render.com/deploy
+services:
+  - type: web
+    name: ai-business-consultant
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /api/health
+    envVars:
+      - key: JWT_SECRET
+        generateValue: true

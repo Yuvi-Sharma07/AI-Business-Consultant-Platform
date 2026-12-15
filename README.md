@@ -4,6 +4,8 @@ Upload a sales CSV and get an automated business review: cleaned data, an execut
 
 ![Demo walkthrough](docs/demo.gif)
 
+[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/Yuvi-Sharma07/AI-Business-Consultant-Platform)
+
 **Stack:** React 19 · TypeScript · Tailwind CSS · Recharts &nbsp;|&nbsp; FastAPI · SQLAlchemy · Pandas · scikit-learn · Celery &nbsp;|&nbsp; PostgreSQL / SQLite · Redis · Docker · Nginx
 
 ---
@@ -58,6 +60,24 @@ This starts PostgreSQL, Redis, the FastAPI backend, the Celery worker and the Re
 6. Back on the dashboard, click **Generate PDF / PPTX Pack** and download the briefing.
 
 A smaller file, [`sales_data_sample.csv`](sales_data_sample.csv), is also included for quick tests.
+
+## Deploy a live demo
+
+The repository includes a single-container build ([`Dockerfile`](Dockerfile)) in which the API also serves the React app, and the demo dataset is loaded on every start. It needs no database or Redis service, so it runs on free hosting.
+
+**Render (free):** click **Deploy to Render** above, sign in with GitHub and confirm. Render reads [`render.yaml`](render.yaml), builds the image and gives you a public `https://….onrender.com` URL.
+
+Things to know about the free plan:
+- The app sleeps after 15 minutes without visitors, so the first visit takes about a minute to wake it.
+- Data is reset on every restart. The demo dataset is loaded again each time.
+- Anyone with the link can sign in with the demo admin account shown above.
+
+The same image runs on any host that runs Docker:
+
+```bash
+docker build -t ai-consultant-demo .
+docker run -p 8000:8000 ai-consultant-demo
+```
 
 ---
 
@@ -118,6 +138,8 @@ Settings are read from environment variables or a `.env` file in the repository 
 | `CELERY_TASK_ALWAYS_EAGER` | `true` | `true` runs background jobs inline; Docker sets `false` to use the worker. |
 | `CELERY_BROKER_URL` / `CELERY_RESULT_BACKEND` | `redis://localhost:6379/0` | Redis used by Celery. |
 | `VITE_API_URL` (frontend build) | `/api` | Set only if the API is served from a different host. |
+| `FRONTEND_DIST` | empty | Folder of the built React app; when set, the API server also serves the frontend (used by the demo `Dockerfile`). |
+| `DEMO_DATASET_PATH` | empty | CSV loaded on startup when the database has no datasets (used by the demo `Dockerfile`). |
 
 > The database password and JWT secret in `docker-compose.yml` are for local use only. Replace them before deploying anywhere public.
 
@@ -156,3 +178,11 @@ All endpoints are under `/api` and, except login and register, need a `Bearer` t
 | Analytics | `GET /analytics/{id}/summary`, `POST /analytics/{id}/query`, `POST /analytics/{id}/forecast`, `POST /analytics/{id}/simulate` |
 | Reports | `POST /reports/{dataset_id}/generate` → task id, `GET /reports/tasks/{task_id}`, `GET /reports`, `GET /reports/download/{pdf\|pptx}/{id}` |
 | Admin | `GET /admin/users`, `PUT /admin/users/{id}`, `GET /admin/audit-logs`, `GET /admin/notifications` |
+
+---
+
+## Contributors
+
+<a href="https://github.com/Yuvi-Sharma07"><img src="https://github.com/Yuvi-Sharma07.png?size=120" width="80" height="80" alt="Yuvraj Sharma" style="border-radius: 50%"></a>
+
+**Yuvraj Sharma** ([@Yuvi-Sharma07](https://github.com/Yuvi-Sharma07)): creator and maintainer

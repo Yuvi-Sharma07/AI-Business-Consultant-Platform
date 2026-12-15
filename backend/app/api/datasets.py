@@ -4,9 +4,9 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 from backend.app.api.deps import get_db, get_current_user, RoleChecker
 from backend.app.schemas.schemas import DatasetOut
-from backend.app.models.models import User, Dataset, Notification
-from backend.app.repositories.repositories import dataset_repo, audit_log_repo, notification_repo
-from backend.app.services.cleaning_service import cleaning_service
+from backend.app.models.models import User
+from backend.app.repositories.repositories import dataset_repo, audit_log_repo
+from backend.app.services.dataset_service import ingest_csv
 from backend.app.core.database import engine
 
 router = APIRouter()
@@ -35,43 +35,16 @@ async def upload_csv(
         buffer.write(await file.read())
         
     try:
-        # Run auto cleaning
-        cleaned_df, cleaning_report = cleaning_service.analyze_and_clean(file_path)
-        
-        # Save to database dynamic table
         dynamic_table_name = f"dataset_data_{int(os.path.getmtime(upload_dir) or 1)}_{name.lower().replace(' ', '_')}"
-        cleaned_df.to_sql(name=dynamic_table_name, con=engine, if_exists="replace", index=False)
-        
-        # Save dataset metadata
-        dataset = Dataset(
+        return ingest_csv(
+            db,
             user_id=current_user.id,
             name=name,
             filename=file.filename,
-            storage_path=file_path,
-            dynamic_table_name=dynamic_table_name,
-            schema_definition=cleaning_report["schema"],
-            cleaning_report=cleaning_report
+            file_path=file_path,
+            table_name=dynamic_table_name
         )
-        saved_dataset = dataset_repo.create(db, obj_in=dataset)
-        
-        # Audit Log
-        audit_log_repo.log(
-            db, 
-            user_id=current_user.id, 
-            action=f"UPLOAD_DATASET: {name}", 
-            target_table="datasets"
-        )
-        
-        # Create User Notification
-        notif = Notification(
-            user_id=current_user.id,
-            title="Dataset Upload Success",
-            message=f"Dataset '{name}' uploaded and cleaned. {cleaning_report.get('duplicate_rows', 0)} duplicates removed, {len(cleaning_report.get('cleaning_actions', []))} cleaning steps applied."
-        )
-        notification_repo.create(db, obj_in=notif)
-        
-        return saved_dataset
-        
+
     except Exception as e:
         # Clean up file in case of error
         if os.path.exists(file_path):

@@ -24,6 +24,11 @@ class Settings(BaseSettings):
     INITIAL_ADMIN_PASSWORD: str = "AdminPass123!"
     INITIAL_ADMIN_NAME: str = "Enterprise Admin"
 
+    # Live demo: serve the built React app from this server, and load a
+    # sample dataset on startup when the database has none.
+    FRONTEND_DIST: Optional[str] = None
+    DEMO_DATASET_PATH: Optional[str] = None
+
     # Use env file if exists
     model_config = SettingsConfigDict(
         env_file=os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(__file__)))), ".env"),
