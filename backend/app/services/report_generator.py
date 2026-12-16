@@ -113,7 +113,7 @@ class ReportGenerator:
         story.append(Paragraph("Top Performing Products / Segments", h1_style))
         prod_data = [["Product Identifier / Category Name", "Aggregated Revenue Contribution"]]
         for p in top_products[:5]:
-            prod_data.append([p.get("name", "Unknown"), f"${p.get("revenue", 0.0):,.2f}"])
+            prod_data.append([p.get("name", "Unknown"), f"${p.get('revenue', 0.0):,.2f}"])
         
         prod_table = Table(prod_data, colWidths=[300, 230])
         prod_table.setStyle(TableStyle([
