@@ -72,7 +72,7 @@ Open <http://localhost> and sign in as `admin@aiconsultant.com` with the admin p
 5. In **Scenarios**, move the price and marketing sliders and run the scenario.
 6. Back on **Overview**, click **Generate brief** and download the PDF or the slide deck.
 
-A smaller file, [`sales_data_sample.csv`](sales_data_sample.csv), is also included for quick tests.
+A smaller file, [`demo/sales_sample_small.csv`](demo/sales_sample_small.csv), is also included for quick tests.
 
 ## Live demo
 
@@ -89,19 +89,6 @@ The mock's data comes from the real backend. After changing the backend or the d
 
 ```bash
 python backend/scripts/export_demo_seed.py
-```
-
-### Deploy the full app
-
-To run the real backend online, [`render.yaml`](render.yaml) deploys the single-container [`Dockerfile`](Dockerfile) to Render's free plan: the API serves the React app and loads the demo dataset on start.
-
-[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/Yuvi-Sharma07/AI-Business-Consultant-Platform)
-
-On the free plan the app sleeps after 15 minutes without visitors (the next visit takes about a minute), and data resets on each restart. The same image runs on any Docker host:
-
-```bash
-docker build -t ai-consultant-demo .
-docker run -p 8000:8000 ai-consultant-demo
 ```
 
 ---
@@ -183,8 +170,7 @@ Settings are read from environment variables or a `.env` file in the repository 
 | `CELERY_BROKER_URL` / `CELERY_RESULT_BACKEND` | `redis://localhost:6379/0` | Redis used by Celery. |
 | `VITE_API_URL` (frontend build) | `/api` | Set only if the API is served from a different host. |
 | `VITE_DEMO` (frontend build) | empty | `true` builds the static live demo with the in-browser mock API. |
-| `FRONTEND_DIST` | empty | Folder of the built React app; when set, the API server also serves the frontend (used by the demo `Dockerfile`). |
-| `DEMO_DATASET_PATH` | empty | CSV loaded on startup when the database has no datasets (used by the demo `Dockerfile`). |
+| `DEMO_DATASET_PATH` | empty | CSV loaded on startup when the database has no datasets. |
 
 > Secrets live only in `.env`, which git ignores. The PostgreSQL and Redis ports are published to this machine only (`127.0.0.1`).
 
@@ -210,7 +196,8 @@ Settings are read from environment variables or a `.env` file in the repository 
 │       ├── pages/         # dashboard, upload, chat, forecast, simulator, admin
 │       └── services/      # API client
 ├── .github/workflows/      # GitHub Pages deploy of the live demo
-├── demo/                  # demo dataset
+├── benchmarks/            # load, pipeline, security and bundle benchmarks
+├── demo/                  # sample datasets
 ├── docs/                  # screenshots and demo GIF
 └── docker-compose.yml
 ```

@@ -1,7 +1,7 @@
 from typing import Generic, Type, TypeVar, List, Optional, Any, Dict
 from sqlalchemy.orm import Session
 from backend.app.core.database import Base
-from backend.app.models.models import User, Dataset, Report, AuditLog, Notification, Chart
+from backend.app.models.models import User, Dataset, Report, AuditLog, Notification
 
 ModelType = TypeVar("ModelType", bound=Base)
 
@@ -57,13 +57,6 @@ class ReportRepository(BaseRepository[Report]):
     def get_by_user(self, db: Session, user_id: int, skip: int = 0, limit: int = 100) -> List[Report]:
         return db.query(Report).filter(Report.user_id == user_id).offset(skip).limit(limit).all()
 
-class ChartRepository(BaseRepository[Chart]):
-    def __init__(self):
-        super().__init__(Chart)
-
-    def get_by_dataset(self, db: Session, dataset_id: int) -> List[Chart]:
-        return db.query(Chart).filter(Chart.dataset_id == dataset_id).all()
-
 class AuditLogRepository(BaseRepository[AuditLog]):
     def __init__(self):
         super().__init__(AuditLog)
@@ -88,6 +81,5 @@ class NotificationRepository(BaseRepository[Notification]):
 user_repo = UserRepository()
 dataset_repo = DatasetRepository()
 report_repo = ReportRepository()
-chart_repo = ChartRepository()
 audit_log_repo = AuditLogRepository()
 notification_repo = NotificationRepository()

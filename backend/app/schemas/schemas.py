@@ -61,23 +61,6 @@ class DatasetOut(BaseModel):
     class Config:
         from_attributes = True
 
-# Chart Schemas
-class ChartCreate(BaseModel):
-    title: str
-    chart_type: str
-    configuration: Dict[str, Any]
-
-class ChartOut(BaseModel):
-    id: int
-    dataset_id: int
-    title: str
-    chart_type: str
-    configuration: Dict[str, Any]
-    created_at: datetime
-
-    class Config:
-        from_attributes = True
-
 # Report Schemas
 class ReportOut(BaseModel):
     id: int

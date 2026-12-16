@@ -18,7 +18,6 @@ class Settings(BaseSettings):
     # Cache analytics results per dataset table (tables never change after upload)
     ANALYTICS_CACHE: bool = True
     
-    REDIS_URL: str = "redis://localhost:6379/0"
     CELERY_BROKER_URL: str = "redis://localhost:6379/0"
     CELERY_RESULT_BACKEND: str = "redis://localhost:6379/0"
     # Run Celery tasks inline (no Redis/worker needed). Docker sets this to false.
@@ -31,9 +30,7 @@ class Settings(BaseSettings):
     INITIAL_ADMIN_PASSWORD: str = "AdminPass123!"
     INITIAL_ADMIN_NAME: str = "Enterprise Admin"
 
-    # Live demo: serve the built React app from this server, and load a
-    # sample dataset on startup when the database has none.
-    FRONTEND_DIST: Optional[str] = None
+    # Load this sample CSV on startup when the database has no datasets
     DEMO_DATASET_PATH: Optional[str] = None
 
     # Use env file if exists

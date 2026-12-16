@@ -67,7 +67,7 @@ def test_cleaning_service(tmp_path):
 # 5. Report generation runs through the Celery task (inline in eager mode)
 def test_generate_report_task(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)  # uploads/ and exports/ are written to the working dir
-    sample_csv = os.path.join(os.path.dirname(__file__), "..", "..", "sales_data_sample.csv")
+    sample_csv = os.path.join(os.path.dirname(__file__), "..", "..", "demo", "sales_sample_small.csv")
 
     with TestClient(app) as c:  # context manager runs startup (tables + admin seed)
         login = c.post("/api/auth/login", json={
@@ -103,7 +103,7 @@ def _signed_in(c):
 
 
 def _upload_sample(c, headers, name, filename="sales.csv"):
-    sample_csv = os.path.join(os.path.dirname(__file__), "..", "..", "sales_data_sample.csv")
+    sample_csv = os.path.join(os.path.dirname(__file__), "..", "..", "demo", "sales_sample_small.csv")
     with open(sample_csv, "rb") as f:
         return c.post("/api/datasets/upload", headers=headers, data={"name": name}, files={"file": (filename, f, "text/csv")})
 

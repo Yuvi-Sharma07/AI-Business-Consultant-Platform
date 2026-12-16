@@ -23,9 +23,3 @@ SessionLocal = sessionmaker(autocommit=False, autoflush=False, expire_on_commit=
 
 Base = declarative_base()
 
-def get_db():
-    db = SessionLocal()
-    try:
-        yield db
-    finally:
-        db.close()

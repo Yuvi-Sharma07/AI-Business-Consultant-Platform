@@ -35,7 +35,6 @@ class Dataset(Base):
 
     user = relationship("User", back_populates="datasets")
     reports = relationship("Report", back_populates="dataset", cascade="all, delete-orphan")
-    charts = relationship("Chart", back_populates="dataset", cascade="all, delete-orphan")
 
 class Report(Base):
     __tablename__ = "reports"
@@ -53,18 +52,6 @@ class Report(Base):
 
     user = relationship("User", back_populates="reports")
     dataset = relationship("Dataset", back_populates="reports")
-
-class Chart(Base):
-    __tablename__ = "charts"
-
-    id = Column(Integer, primary_key=True, index=True)
-    dataset_id = Column(Integer, ForeignKey("datasets.id", ondelete="CASCADE"), nullable=False)
-    title = Column(String, nullable=False)
-    chart_type = Column(String, nullable=False)  # line, bar, pie, heatmap
-    configuration = Column(JSON, nullable=False) # Config structure for frontend recharts mapping
-    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
-
-    dataset = relationship("Dataset", back_populates="charts")
 
 class AuditLog(Base):
     __tablename__ = "audit_logs"

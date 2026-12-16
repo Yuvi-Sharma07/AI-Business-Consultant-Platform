@@ -1,7 +1,6 @@
 import os
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse
 from backend.app.core.config import settings
 from backend.app.core.concurrency import ConcurrencyLimitMiddleware
 from backend.app.core.database import Base, engine, SessionLocal
@@ -100,20 +99,6 @@ def health_check():
         "dialect": "SQLite" if settings.DATABASE_URL.startswith("sqlite") else "PostgreSQL"
     }
 
-FRONTEND_DIST = os.path.realpath(settings.FRONTEND_DIST) if settings.FRONTEND_DIST else None
-
-if FRONTEND_DIST and os.path.isfile(os.path.join(FRONTEND_DIST, "index.html")):
-    # Single-server mode (live demo): serve the built React app, falling back
-    # to index.html so client-side routes like /login work on reload.
-    @app.get("/{full_path:path}", include_in_schema=False)
-    def serve_frontend(full_path: str):
-        if full_path.startswith("api/"):
-            raise HTTPException(status_code=404, detail="Not Found")
-        candidate = os.path.realpath(os.path.join(FRONTEND_DIST, full_path))
-        if candidate.startswith(FRONTEND_DIST + os.sep) and os.path.isfile(candidate):
-            return FileResponse(candidate)
-        return FileResponse(os.path.join(FRONTEND_DIST, "index.html"))
-else:
-    @app.get("/")
-    def root():
-        return health_check()
+@app.get("/")
+def root():
+    return health_check()
