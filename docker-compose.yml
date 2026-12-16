@@ -6,9 +6,9 @@ services:
     environment:
       POSTGRES_DB: aiconsultant
       POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: postgrespassword123
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env (see .env.example)}
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"  # reachable from this machine only
     volumes:
       - pgdata:/var/lib/postgresql/data
 
@@ -17,7 +17,7 @@ services:
     container_name: ai_consultant_redis
     restart: always
     ports:
-      - "6379:6379"
+      - "127.0.0.1:6379:6379"
 
   backend:
     build:
@@ -26,12 +26,16 @@ services:
     container_name: ai_consultant_backend
     restart: always
     environment:
-      - DATABASE_URL=postgresql://postgres:postgrespassword123@db:5432/aiconsultant
+      - DATABASE_URL=postgresql://postgres:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env (see .env.example)}@db:5432/aiconsultant
       - REDIS_URL=redis://redis:6379/0
       - CELERY_BROKER_URL=redis://redis:6379/0
       - CELERY_RESULT_BACKEND=redis://redis:6379/0
       - CELERY_TASK_ALWAYS_EAGER=false
-      - JWT_SECRET=8f9e2b1c4a5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b8c9d0e1f
+      - JWT_SECRET=${JWT_SECRET:?Set JWT_SECRET in .env (see .env.example)}
+      - INITIAL_ADMIN_EMAIL=${INITIAL_ADMIN_EMAIL:-admin@aiconsultant.com}
+      - INITIAL_ADMIN_PASSWORD=${INITIAL_ADMIN_PASSWORD:?Set INITIAL_ADMIN_PASSWORD in .env (see .env.example)}
+      - GEMINI_API_KEY=${GEMINI_API_KEY:-}
+      - OPENAI_API_KEY=${OPENAI_API_KEY:-}
       - ENVIRONMENT=production
     ports:
       - "8000:8000"
@@ -51,7 +55,7 @@ services:
     command: celery -A backend.app.tasks.worker:celery_app worker --loglevel=info
     restart: always
     environment:
-      - DATABASE_URL=postgresql://postgres:postgrespassword123@db:5432/aiconsultant
+      - DATABASE_URL=postgresql://postgres:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env (see .env.example)}@db:5432/aiconsultant
       - REDIS_URL=redis://redis:6379/0
       - CELERY_BROKER_URL=redis://redis:6379/0
       - CELERY_RESULT_BACKEND=redis://redis:6379/0

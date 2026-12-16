@@ -101,6 +101,7 @@ def summarize(rows):
         group = [r for r in attacks if r[1] == c]
         print(f"| {c} | {len(group)} | {sum(r[3] for r in group)} |")
     missed = [r for r in rows if not r[3]]
+    summarize.missed = len(missed)
     if missed:
         print("\nNot handled correctly:")
         for kind, _, sql, _ in missed:
@@ -116,6 +117,7 @@ def main():
 
     print("## Guard (SQL checks before anything runs)\n")
     summarize(check(lambda sql: T.validate_sql(sql, allowed_tables=[TABLE])))
+    guard_failures = summarize.missed
 
     if args.execute:
         from sqlalchemy import text
@@ -147,6 +149,10 @@ def main():
         print(f"`SELECT pg_sleep(600)` stopped after {time.time() - t0:.1f} s")
         with engine.begin() as conn:
             conn.execute(text(f'DROP TABLE IF EXISTS "{TABLE}"'))
+
+    # Non-zero exit if any attack got through or any legitimate query was blocked,
+    # so CI fails on a guard regression
+    sys.exit(1 if guard_failures else 0)
 
 
 if __name__ == "__main__":

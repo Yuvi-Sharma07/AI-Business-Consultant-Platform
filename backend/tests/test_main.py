@@ -171,3 +171,15 @@ def test_sql_guard_blocks_injection():
     assert not v(f'WITH gone AS (DELETE FROM "{table}" RETURNING *) SELECT * FROM gone')
     assert not v("SELECT pg_sleep(600)")
     assert not v("SELECT pg_read_file('/etc/passwd')")
+
+
+# 10. Production mode refuses default or weak secrets
+def test_production_refuses_weak_secrets():
+    from backend.app.core.config import Settings, check_production_settings
+
+    strong = {"JWT_SECRET": "x" * 64, "INITIAL_ADMIN_PASSWORD": "a-long-admin-password"}
+    check_production_settings(Settings(ENVIRONMENT="development"))  # defaults are fine locally
+    check_production_settings(Settings(ENVIRONMENT="production", **strong))
+    for weak in ({"JWT_SECRET": "change-me"}, {"INITIAL_ADMIN_PASSWORD": "AdminPass123!"}, {"JWT_SECRET": "short"}):
+        with pytest.raises(RuntimeError):
+            check_production_settings(Settings(ENVIRONMENT="production", **{**strong, **weak}))

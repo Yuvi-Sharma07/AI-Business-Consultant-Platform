@@ -4,7 +4,7 @@ Upload a sales CSV and get an automated business review: cleaned data, an execut
 
 **[Open the live demo](https://yuvi-sharma07.github.io/AI-Business-Consultant-Platform/)** · [Features](#features) · [Quick start](#quick-start-docker) · [Benchmarks](#benchmarks) · [Local development](#local-development)
 
-[![Live demo](https://github.com/Yuvi-Sharma07/AI-Business-Consultant-Platform/actions/workflows/pages.yml/badge.svg)](https://yuvi-sharma07.github.io/AI-Business-Consultant-Platform/)
+[![CI](https://github.com/Yuvi-Sharma07/AI-Business-Consultant-Platform/actions/workflows/ci.yml/badge.svg)](https://github.com/Yuvi-Sharma07/AI-Business-Consultant-Platform/actions/workflows/ci.yml) [![Live demo](https://github.com/Yuvi-Sharma07/AI-Business-Consultant-Platform/actions/workflows/pages.yml/badge.svg)](https://yuvi-sharma07.github.io/AI-Business-Consultant-Platform/)
 
 ![Demo walkthrough](docs/demo.gif)
 
@@ -40,16 +40,25 @@ Upload a sales CSV and get an automated business review: cleaned data, an execut
 
 ## Quick start (Docker)
 
+Docker runs the app in production mode, so it needs real secrets first. Copy the example settings:
+
+```bash
+cp .env.example .env
+```
+
+In `.env`, set `POSTGRES_PASSWORD`, `INITIAL_ADMIN_PASSWORD` (12+ characters) and `JWT_SECRET`. Generate the secret with:
+
+```bash
+python -c "import secrets; print(secrets.token_hex(32))"
+```
+
+Then start everything:
+
 ```bash
 docker compose up --build
 ```
 
-Open <http://localhost> and sign in with:
-
-- **Email:** `admin@aiconsultant.com`
-- **Password:** `AdminPass123!`
-
-This starts PostgreSQL, Redis, the FastAPI backend, the Celery worker and the React app behind Nginx.
+Open <http://localhost> and sign in as `admin@aiconsultant.com` with the admin password you set. This starts PostgreSQL, Redis, the FastAPI backend, the Celery worker and the React app behind Nginx. The app refuses to start while any of the three secrets is missing or still a default.
 
 ## Try it with the sample data
 
@@ -152,7 +161,9 @@ celery -A backend.app.tasks.worker:celery_app worker --loglevel=info
 pytest
 ```
 
-Run from the repository root. The tests use a temporary database.
+Run from the repository root. The tests use a temporary SQLite database; to run them on PostgreSQL, set `TEST_DATABASE_URL` (for example `postgresql://postgres:postgres@localhost:5432/test`).
+
+[CI](.github/workflows/ci.yml) runs on every push and pull request: the tests on both SQLite and PostgreSQL, the [text-to-SQL guard suite](benchmarks/README.md#text-to-sql-guard), and the frontend lint and build.
 
 ---
 
@@ -163,8 +174,10 @@ Settings are read from environment variables or a `.env` file in the repository 
 | Variable | Default | Description |
 |---|---|---|
 | `DATABASE_URL` | `sqlite:///./app.db` | SQLAlchemy URL. Docker uses PostgreSQL. |
-| `JWT_SECRET` | dev value | **Change for any shared deployment.** |
-| `INITIAL_ADMIN_EMAIL` / `INITIAL_ADMIN_PASSWORD` | see above | Admin account created on first start. |
+| `ENVIRONMENT` | `development` | `production` (set by Docker Compose) refuses default or weak secrets. |
+| `JWT_SECRET` | dev value | Required in production: a random string of 32+ characters. |
+| `POSTGRES_PASSWORD` | none | Docker Compose only: password for the PostgreSQL container. |
+| `INITIAL_ADMIN_EMAIL` / `INITIAL_ADMIN_PASSWORD` | `admin@aiconsultant.com` / `AdminPass123!` | Admin account created on first start. Production requires a new password of 12+ characters. |
 | `GEMINI_API_KEY` / `OPENAI_API_KEY` | empty | Optional LLMs for Text-to-SQL; falls back to a rule-based parser. |
 | `CELERY_TASK_ALWAYS_EAGER` | `true` | `true` runs background jobs inline; Docker sets `false` to use the worker. |
 | `CELERY_BROKER_URL` / `CELERY_RESULT_BACKEND` | `redis://localhost:6379/0` | Redis used by Celery. |
@@ -173,7 +186,7 @@ Settings are read from environment variables or a `.env` file in the repository 
 | `FRONTEND_DIST` | empty | Folder of the built React app; when set, the API server also serves the frontend (used by the demo `Dockerfile`). |
 | `DEMO_DATASET_PATH` | empty | CSV loaded on startup when the database has no datasets (used by the demo `Dockerfile`). |
 
-> The database password and JWT secret in `docker-compose.yml` are for local use only. Replace them before deploying anywhere public.
+> Secrets live only in `.env`, which git ignores. The PostgreSQL and Redis ports are published to this machine only (`127.0.0.1`).
 
 ## Project structure
 

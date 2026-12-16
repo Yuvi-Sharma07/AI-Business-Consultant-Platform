@@ -43,4 +43,22 @@ class Settings(BaseSettings):
         extra="ignore"
     )
 
+# Placeholder values from this file and .env.example: fine locally, never in production
+_PLACEHOLDERS = {"", "change-me", "supersecretkeychangeinproduction1234567890", "AdminPass123!"}
+
+
+def check_production_settings(s: Settings) -> None:
+    """Refuses to start in production with default or weak secrets."""
+    if s.ENVIRONMENT.lower() != "production":
+        return
+    problems = []
+    if s.JWT_SECRET in _PLACEHOLDERS or len(s.JWT_SECRET) < 32:
+        problems.append("JWT_SECRET must be a random string of at least 32 characters")
+    if s.INITIAL_ADMIN_PASSWORD in _PLACEHOLDERS or len(s.INITIAL_ADMIN_PASSWORD) < 12:
+        problems.append("INITIAL_ADMIN_PASSWORD must be changed from the default and be at least 12 characters")
+    if problems:
+        raise RuntimeError("Refusing to start with ENVIRONMENT=production: " + "; ".join(problems) + ". See .env.example.")
+
+
 settings = Settings()
+check_production_settings(settings)
