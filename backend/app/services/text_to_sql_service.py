@@ -1,39 +1,94 @@
 import re
 import pandas as pd
 from sqlalchemy import text
-from typing import Dict, Any, List
+from typing import Dict, Any, Iterable, List, Optional
+import sqlglot
+from sqlglot import exp
 import openai
 import google.generativeai as genai
 from backend.app.core.config import settings
 from backend.app.core.database import engine
 
 class TextToSQLService:
+    # Statement types that change data or the server, wherever they appear in the tree
+    FORBIDDEN_NODES = (
+        exp.Insert, exp.Update, exp.Delete, exp.Drop, exp.Create, exp.Alter, exp.Merge,
+        exp.Command, exp.Copy, exp.TruncateTable, exp.Grant,
+    )
+    # Functions that reach the server, the file system or other databases, or can stall it
+    FORBIDDEN_FUNCTION_PREFIXES = ("pg_", "lo_", "dblink", "current_setting", "set_config", "query_to_xml")
+    MAX_ROWS = 1000
+    STATEMENT_TIMEOUT_MS = 5000
+
     @staticmethod
-    def validate_sql(sql_query: str) -> bool:
+    def validate_sql(sql_query: str, allowed_tables: Optional[Iterable[str]] = None) -> bool:
         """
-        Validates that the SQL query is strictly a read-only SELECT query
-        and does not contain any destructive DML/DDL commands.
+        Returns True only for a single read-only SELECT.
+
+        The SQL is parsed, not just searched for keywords: it must be one SELECT (or a
+        UNION of SELECTs), with no data-changing statement anywhere inside it (such as
+        a DELETE hidden in a CTE or SELECT ... INTO), and no server, file or network
+        functions. With allowed_tables, it may read only those tables and its own CTEs,
+        so a prompt-injected question can't read users or audit_logs.
         """
-        # Clean query whitespace
         clean_query = sql_query.strip().lower()
-        
-        # Must start with SELECT (or WITH for CTEs)
         if not (clean_query.startswith("select") or clean_query.startswith("with")):
             return False
-            
-        # Prohibited SQL keywords
-        forbidden_keywords = [
-            r"\binsert\b", r"\bupdate\b", r"\bdelete\b", r"\bdrop\b", 
-            r"\balter\b", r"\bcreate\b", r"\btruncate\b", r"\bgrant\b", 
-            r"\brevoke\b", r"\breplace\b", r"\bexec\b", r"\bexecute\b",
-            r"\bmerge\b", r";"  # Prevent stacking queries
-        ]
-        
-        for keyword in forbidden_keywords:
-            if re.search(keyword, clean_query):
+        if ";" in clean_query:  # one statement only
+            return False
+
+        try:
+            statements = sqlglot.parse(sql_query)
+        except sqlglot.errors.ParseError:
+            return False
+        if len(statements) != 1 or statements[0] is None:
+            return False
+        tree = statements[0]
+        if not isinstance(tree, (exp.Select, exp.SetOperation)):
+            return False
+
+        if any(tree.find_all(*TextToSQLService.FORBIDDEN_NODES)):
+            return False
+        if any(select.args.get("into") for select in tree.find_all(exp.Select)):
+            return False
+
+        for func in tree.find_all(exp.Func):
+            name = (func.name if isinstance(func, exp.Anonymous) else func.sql_name()).lower()
+            if name.startswith(TextToSQLService.FORBIDDEN_FUNCTION_PREFIXES) or "generate_series" in name:
                 return False
-                
+
+        if allowed_tables is not None:
+            allowed = {t.lower() for t in allowed_tables}
+            allowed |= {cte.alias.lower() for cte in tree.find_all(exp.CTE)}
+            for table in tree.find_all(exp.Table):
+                # No table functions, no schema-qualified names, only the dataset's table
+                if not table.name or table.db or table.catalog or table.name.lower() not in allowed:
+                    return False
+
         return True
+
+    @staticmethod
+    def run_readonly(sql_query: str) -> List[Dict[str, Any]]:
+        """
+        Runs a query so the database itself refuses writes and long runs, in case
+        anything gets past validate_sql. On PostgreSQL it runs in a READ ONLY
+        transaction with a statement timeout; on SQLite the connection is switched to
+        query-only mode for the duration. Returns at most MAX_ROWS rows.
+        """
+        with engine.connect() as conn:
+            dialect = engine.dialect.name
+            if dialect == "postgresql":
+                conn.execute(text("SET TRANSACTION READ ONLY"))
+                conn.execute(text(f"SET LOCAL statement_timeout = {TextToSQLService.STATEMENT_TIMEOUT_MS}"))
+            elif dialect == "sqlite":
+                conn.exec_driver_sql("PRAGMA query_only = ON")
+            try:
+                result = conn.execute(text(sql_query))
+                return [dict(row._mapping) for row in result.fetchmany(TextToSQLService.MAX_ROWS)]
+            finally:
+                conn.rollback()
+                if dialect == "sqlite":
+                    conn.exec_driver_sql("PRAGMA query_only = OFF")
 
     @staticmethod
     def clean_llm_sql(sql: str) -> str:
@@ -152,24 +207,20 @@ class TextToSQLService:
             heuristics = cls.get_heuristic_query(table_name, schema_def, question)
             generated_sql = heuristics["sql"]
             
-        # Secure Validation Check
-        if not cls.validate_sql(generated_sql):
+        # Secure Validation Check: one read-only SELECT on this dataset's table only
+        if not cls.validate_sql(generated_sql, allowed_tables=[table_name]):
             # If generated query was blocked, fallback to safe limit query
             generated_sql = f'SELECT * FROM "{table_name}" LIMIT 5'
-            
-        # Execute query
+
+        # Execute query (read-only, time-limited, row-capped)
         results = []
         try:
-            with engine.connect() as conn:
-                res = conn.execute(text(generated_sql))
-                results = [dict(row._mapping) for row in res]
+            results = cls.run_readonly(generated_sql)
         except Exception as e:
             # If query failed execution (syntax issue etc.), load simple summary
             error_msg = str(e)
             generated_sql = f'SELECT * FROM "{table_name}" LIMIT 5'
-            with engine.connect() as conn:
-                res = conn.execute(text(generated_sql))
-                results = [dict(row._mapping) for row in res]
+            results = cls.run_readonly(generated_sql)
                 
         # Generate executive explanation
         explanation = ""

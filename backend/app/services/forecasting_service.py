@@ -3,9 +3,11 @@ import numpy as np
 from typing import Dict, Any, List
 from sklearn.linear_model import Ridge
 from backend.app.services.analysis_service import AnalysisService
+from backend.app.services.result_cache import cached_result
 
 class ForecastingService:
     @staticmethod
+    @cached_result()
     def generate_forecast(table_name: str, target_col: str, date_col: str, periods: int = 12) -> Dict[str, Any]:
         """
         Groups data by month, builds trend and seasonality features, fits a Ridge model,

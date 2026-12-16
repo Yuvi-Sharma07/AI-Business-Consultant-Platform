@@ -3,7 +3,7 @@ from celery.result import AsyncResult
 from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.responses import FileResponse
 from sqlalchemy.orm import Session
-from backend.app.api.deps import get_db, get_current_user
+from backend.app.api.deps import get_db, get_current_user, release_connection
 from backend.app.schemas.schemas import ReportOut, ReportTaskOut
 from backend.app.models.models import User
 from backend.app.repositories.repositories import dataset_repo, report_repo
@@ -27,8 +27,11 @@ def generate_briefing_reports(
     if not dataset:
         raise HTTPException(status_code=404, detail="Dataset not found")
 
+    user_id = current_user.id
+    release_connection(db)  # in eager mode the task runs here with its own session
+
     try:
-        result = generate_report.delay(dataset_id, current_user.id)
+        result = generate_report.delay(dataset_id, user_id)
     except Exception as e:
         raise HTTPException(
             status_code=503,

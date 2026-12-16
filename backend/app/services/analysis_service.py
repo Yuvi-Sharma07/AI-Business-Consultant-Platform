@@ -2,6 +2,7 @@ import pandas as pd
 from sqlalchemy import text
 from typing import Dict, Any, List, Optional
 from backend.app.core.database import engine
+from backend.app.services.result_cache import cached_result
 
 class AnalysisService:
     @staticmethod
@@ -92,6 +93,7 @@ class AnalysisService:
         return pd.read_sql(f'SELECT * FROM "{table_name}"', engine)
 
     @staticmethod
+    @cached_result()
     def get_summary_analytics(table_name: str, schema_def: Dict[str, Any]) -> Dict[str, Any]:
         """
         Calculates KPIs, top/worst products, region metrics, and trend series

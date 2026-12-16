@@ -2,26 +2,33 @@ import pandas as pd
 import numpy as np
 from typing import Dict, Any, List
 from backend.app.services.analysis_service import AnalysisService
+from backend.app.services.result_cache import cached_result
 
 class SimulationService:
+    @staticmethod
+    @cached_result()
+    def monthly_totals(table_name: str, target_col: str, date_col: str) -> Dict[str, Any]:
+        """Monthly sums of the target column, the base every scenario scales."""
+        df = AnalysisService.load_dataset_df(table_name)
+        df[date_col] = pd.to_datetime(df[date_col], errors='coerce')
+        df = df.dropna(subset=[date_col, target_col])
+        df[target_col] = df[target_col].astype(float)
+        df['period_dt'] = df[date_col].dt.to_period('M')
+        grouped = df.groupby('period_dt')[target_col].sum().reset_index()
+        grouped['date'] = grouped['period_dt'].dt.to_timestamp().dt.strftime('%Y-%m')
+        return {
+            "series": [{"date": row["date"], "value": float(row[target_col])} for _, row in grouped.iterrows()],
+            "total": float(df[target_col].sum()),
+        }
+
     @staticmethod
     def run_scenario(table_name: str, target_col: str, date_col: str, modifiers: Dict[str, float]) -> Dict[str, Any]:
         """
         Applies multipliers/elasticities based on user input modifiers
         and projects shifts in the target variable over the timeline.
         """
-        df = AnalysisService.load_dataset_df(table_name)
-        
-        # Ensure dates are parsed
-        df[date_col] = pd.to_datetime(df[date_col], errors='coerce')
-        df = df.dropna(subset=[date_col, target_col])
-        df[target_col] = df[target_col].astype(float)
-        
-        # Calculate base aggregated series
-        df['period_dt'] = df[date_col].dt.to_period('M')
-        base_grouped = df.groupby('period_dt')[target_col].sum().reset_index()
-        base_grouped['date'] = base_grouped['period_dt'].dt.to_timestamp().dt.strftime('%Y-%m')
-        
+        base = SimulationService.monthly_totals(table_name, target_col, date_col)
+
         # Modifiers input parsing
         price_mod = modifiers.get("price", 0.0) / 100.0          # e.g. -10% -> -0.10
         marketing_mod = modifiers.get("marketing", 0.0) / 100.0  # e.g. +20% -> +0.20
@@ -49,28 +56,14 @@ class SimulationService:
         # Combined compound impact multiplier
         net_multiplier = revenue_multiplier_from_price * revenue_multiplier_from_marketing * net_revenue_multiplier_from_discount
         
-        # Generate simulated column
-        df['simulated_target'] = df[target_col] * net_multiplier
-        
-        sim_grouped = df.groupby('period_dt')['simulated_target'].sum().reset_index()
-        sim_grouped['date'] = sim_grouped['period_dt'].dt.to_timestamp().dt.strftime('%Y-%m')
-        
-        # Summaries
-        original_sum = float(df[target_col].sum())
-        simulated_sum = float(df['simulated_target'].sum())
+        # Every row is scaled by the same multiplier, so the monthly totals and the
+        # overall sum scale by it too
+        original_series = base["series"]
+        original_sum = base["total"]
+        simulated_sum = original_sum * net_multiplier
         percentage_change = ((simulated_sum - original_sum) / original_sum * 100) if original_sum > 0 else 0.0
-        
-        # Format output series
-        original_series = [
-            {"date": row["date"], "value": float(row[target_col])}
-            for _, row in base_grouped.iterrows()
-        ]
-        
-        simulated_series = [
-            {"date": row["date"], "value": float(row["simulated_target"])}
-            for _, row in sim_grouped.iterrows()
-        ]
-        
+        simulated_series = [{"date": p["date"], "value": p["value"] * net_multiplier} for p in original_series]
+
         # Generate Insights
         insights = []
         if price_mod != 0:

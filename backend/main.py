@@ -3,6 +3,7 @@ from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from backend.app.core.config import settings
+from backend.app.core.concurrency import ConcurrencyLimitMiddleware
 from backend.app.core.database import Base, engine, SessionLocal
 from backend.app.api import auth, datasets, analytics, reports, admin
 from backend.app.models.models import User, Dataset
@@ -16,6 +17,9 @@ app = FastAPI(
     docs_url="/docs",
     redoc_url="/redoc"
 )
+
+# Bound in-flight requests so the thread pool and the DB pool can't deadlock under load
+app.add_middleware(ConcurrencyLimitMiddleware, limit=settings.MAX_CONCURRENT_REQUESTS)
 
 # CORS Policy
 app.add_middleware(

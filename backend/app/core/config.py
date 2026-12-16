@@ -10,6 +10,13 @@ class Settings(BaseSettings):
     REFRESH_TOKEN_EXPIRE_DAYS: int = 7
     
     DATABASE_URL: str = "sqlite:///./app.db"
+    # Connection pool, and how many requests may run at once. Keep the request limit
+    # at or below half of DB_POOL_SIZE + DB_MAX_OVERFLOW (see core/concurrency.py).
+    DB_POOL_SIZE: int = 10
+    DB_MAX_OVERFLOW: int = 10
+    MAX_CONCURRENT_REQUESTS: int = 10
+    # Cache analytics results per dataset table (tables never change after upload)
+    ANALYTICS_CACHE: bool = True
     
     REDIS_URL: str = "redis://localhost:6379/0"
     CELERY_BROKER_URL: str = "redis://localhost:6379/0"

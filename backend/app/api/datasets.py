@@ -1,8 +1,10 @@
 import os
+import re
+import uuid
 from fastapi import APIRouter, Depends, UploadFile, File, Form, HTTPException, status
 from sqlalchemy import text
 from sqlalchemy.orm import Session
-from backend.app.api.deps import get_db, get_current_user, RoleChecker
+from backend.app.api.deps import get_db, get_current_user, RoleChecker, release_connection
 from backend.app.schemas.schemas import DatasetOut
 from backend.app.models.models import User
 from backend.app.repositories.repositories import dataset_repo, audit_log_repo
@@ -30,15 +32,20 @@ async def upload_csv(
     os.makedirs(upload_dir, exist_ok=True)
     
     # Save file
-    file_path = os.path.join(upload_dir, f"{int(os.path.getmtime(upload_dir) or 1)}_{file.filename}")
+    file_path = os.path.join(upload_dir, f"{uuid.uuid4().hex[:8]}_{os.path.basename(file.filename)}")
     with open(file_path, "wb") as buffer:
         buffer.write(await file.read())
         
     try:
-        dynamic_table_name = f"dataset_data_{int(os.path.getmtime(upload_dir) or 1)}_{name.lower().replace(' ', '_')}"
+        # A new table per upload, never reused: analytics results are cached per table.
+        # Only [a-z0-9_] from the user's name, because the name ends up inside SQL.
+        slug = re.sub(r"[^a-z0-9]+", "_", name.lower()).strip("_")[:40] or "dataset"
+        dynamic_table_name = f"dataset_data_{slug}_{uuid.uuid4().hex[:8]}"
+        user_id = current_user.id
+        release_connection(db)  # writing the table with pandas opens its own connection
         return ingest_csv(
             db,
-            user_id=current_user.id,
+            user_id=user_id,
             name=name,
             filename=file.filename,
             file_path=file_path,
@@ -86,19 +93,20 @@ def delete_dataset(
     dataset = dataset_repo.get(db, id=dataset_id)
     if not dataset:
         raise HTTPException(status_code=404, detail="Dataset not found")
-        
+    table_name, storage_path, dataset_name = dataset.dynamic_table_name, dataset.storage_path, dataset.name
+    release_connection(db)  # dropping the table opens its own connection
+
     # Drop table from SQL
     try:
-        with engine.connect() as conn:
-            # Check-and-drop table
-            conn.execute(text(f'DROP TABLE IF EXISTS "{dataset.dynamic_table_name}"'))
+        with engine.begin() as conn:
+            conn.execute(text(f'DROP TABLE IF EXISTS "{table_name}"'))
     except Exception as e:
-        print(f"Error dropping table {dataset.dynamic_table_name}: {str(e)}")
-        
+        print(f"Error dropping table {table_name}: {str(e)}")
+
     # Remove from storage
-    if os.path.exists(dataset.storage_path):
-        os.remove(dataset.storage_path)
+    if os.path.exists(storage_path):
+        os.remove(storage_path)
         
     dataset_repo.remove(db, id=dataset_id)
-    audit_log_repo.log(db, user_id=current_user.id, action=f"DELETE_DATASET: {dataset.name}", target_table="datasets")
+    audit_log_repo.log(db, user_id=current_user.id, action=f"DELETE_DATASET: {dataset_name}", target_table="datasets")
     return

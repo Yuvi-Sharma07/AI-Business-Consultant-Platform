@@ -5,10 +5,37 @@ from backend.app.repositories.repositories import dataset_repo, audit_log_repo, 
 from backend.app.services.cleaning_service import cleaning_service
 
 
+COPY_CHUNK_ROWS = 100_000
+
+
+def write_table(df, table_name: str) -> None:
+    """Stores a cleaned DataFrame as its own SQL table.
+
+    On PostgreSQL the rows are streamed with COPY in chunks, several times faster
+    than row-by-row INSERTs and without building one huge CSV in memory. pandas
+    still creates the table, so column types are the same either way.
+    """
+    if engine.dialect.name != "postgresql":
+        df.to_sql(name=table_name, con=engine, if_exists="replace", index=False)
+        return
+
+    df.head(0).to_sql(name=table_name, con=engine, if_exists="replace", index=False)
+    columns = ", ".join('"' + str(c).replace('"', '""') + '"' for c in df.columns)
+    raw = engine.raw_connection()
+    try:
+        with raw.driver_connection.cursor() as cur:
+            with cur.copy(f'COPY "{table_name}" ({columns}) FROM STDIN WITH (FORMAT csv)') as copy:
+                for start in range(0, len(df), COPY_CHUNK_ROWS):
+                    copy.write(df.iloc[start:start + COPY_CHUNK_ROWS].to_csv(index=False, header=False))
+        raw.commit()
+    finally:
+        raw.close()
+
+
 def ingest_csv(db: Session, *, user_id: int, name: str, filename: str, file_path: str, table_name: str) -> Dataset:
     """Cleans a CSV, stores it as its own SQL table and records the dataset."""
     cleaned_df, cleaning_report = cleaning_service.analyze_and_clean(file_path)
-    cleaned_df.to_sql(name=table_name, con=engine, if_exists="replace", index=False)
+    write_table(cleaned_df, table_name)
 
     dataset = Dataset(
         user_id=user_id,

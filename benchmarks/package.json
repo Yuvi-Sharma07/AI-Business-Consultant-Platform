@@ -1,0 +1,11 @@
+{
+  "name": "ai-consultant-benchmarks",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "api": "node api.mjs"
+  },
+  "dependencies": {
+    "autocannon": "^8.0.0"
+  }
+}

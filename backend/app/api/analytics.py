@@ -1,6 +1,6 @@
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
-from backend.app.api.deps import get_db, get_current_user
+from backend.app.api.deps import get_db, get_current_user, release_connection
 from backend.app.schemas.schemas import QueryRequest, QueryResponse, ForecastRequest, ForecastResponse, SimulationRequest, SimulationResponse
 from backend.app.models.models import User
 from backend.app.repositories.repositories import dataset_repo, audit_log_repo
@@ -21,11 +21,13 @@ def get_summary(
     dataset = dataset_repo.get(db, id=dataset_id)
     if not dataset:
         raise HTTPException(status_code=404, detail="Dataset not found")
+    table_name, schema = dataset.dynamic_table_name, dataset.schema_definition
+    release_connection(db)  # the analysis below opens its own connection
         
     try:
         return analysis_service.get_summary_analytics(
-            dataset.dynamic_table_name, 
-            dataset.schema_definition
+            table_name, 
+            schema
         )
     except Exception as e:
         raise HTTPException(
@@ -44,11 +46,13 @@ def execute_natural_language_query(
     dataset = dataset_repo.get(db, id=dataset_id)
     if not dataset:
         raise HTTPException(status_code=404, detail="Dataset not found")
+    table_name, schema = dataset.dynamic_table_name, dataset.schema_definition
+    release_connection(db)  # the analysis below opens its own connection
         
     try:
         response_data = text_to_sql_service.generate_sql_and_explain(
-            dataset.dynamic_table_name,
-            dataset.schema_definition,
+            table_name,
+            schema,
             payload.question
         )
         
@@ -78,10 +82,12 @@ def execute_forecast(
     dataset = dataset_repo.get(db, id=dataset_id)
     if not dataset:
         raise HTTPException(status_code=404, detail="Dataset not found")
+    table_name, schema = dataset.dynamic_table_name, dataset.schema_definition
+    release_connection(db)  # the analysis below opens its own connection
         
     try:
         return forecasting_service.generate_forecast(
-            dataset.dynamic_table_name,
+            table_name,
             payload.target_column,
             payload.date_column,
             payload.periods
@@ -103,10 +109,12 @@ def execute_simulation(
     dataset = dataset_repo.get(db, id=dataset_id)
     if not dataset:
         raise HTTPException(status_code=404, detail="Dataset not found")
+    table_name, schema = dataset.dynamic_table_name, dataset.schema_definition
+    release_connection(db)  # the analysis below opens its own connection
         
     try:
         return simulation_service.run_scenario(
-            dataset.dynamic_table_name,
+            table_name,
             payload.target_column,
             payload.date_column,
             payload.modifiers

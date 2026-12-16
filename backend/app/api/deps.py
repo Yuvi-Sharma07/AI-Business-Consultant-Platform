@@ -1,4 +1,4 @@
-from typing import Generator, List
+from typing import AsyncGenerator, List
 from fastapi import Depends, HTTPException, status
 from fastapi.security import OAuth2PasswordBearer
 from jose import JWTError
@@ -12,12 +12,27 @@ from backend.app.repositories.repositories import user_repo
 # Setup OAuth2 token scheme (points to auth/login endpoint)
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="api/auth/login")
 
-def get_db() -> Generator:
+async def get_db() -> AsyncGenerator[Session, None]:
+    # Declared async so FastAPI closes the session on the event loop. A sync generator
+    # would close it on a worker thread, and under load every worker thread can be
+    # busy waiting for a pooled connection that this very session is holding.
+    db = SessionLocal()
     try:
-        db = SessionLocal()
         yield db
     finally:
         db.close()
+
+
+def release_connection(db: Session) -> None:
+    """End the session's read transaction so its pooled connection goes back to the pool.
+
+    Call it before work that opens its own connection (pandas reads, raw SQL, eager
+    Celery tasks), and between dependency steps. A request that holds a connection
+    while it waits for something else (a second connection, or a worker thread for
+    its next step) can deadlock the API under load: every pooled connection ends up
+    held by a request that cannot move on.
+    """
+    db.commit()
 
 def get_current_user(db: Session = Depends(get_db), token: str = Depends(oauth2_scheme)) -> User:
     credentials_exception = HTTPException(
@@ -39,6 +54,8 @@ def get_current_user(db: Session = Depends(get_db), token: str = Depends(oauth2_
         raise credentials_exception
     if not user.is_active:
         raise HTTPException(status_code=400, detail="Inactive user")
+    # Don't hold a connection while FastAPI moves on to the endpoint's thread
+    release_connection(db)
     return user
 
 class RoleChecker:
@@ -55,3 +72,4 @@ class RoleChecker:
                 detail=f"Operation restricted to roles: {', '.join(self.allowed_roles)} (Your role: {current_user.role})"
             )
         return current_user
+

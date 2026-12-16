@@ -2,7 +2,7 @@
 
 Upload a sales CSV and get an automated business review: cleaned data, an executive KPI dashboard, plain-English questions answered with SQL, 12-month forecasts, what-if pricing scenarios, and downloadable PDF / PowerPoint briefings.
 
-**[Open the live demo](https://yuvi-sharma07.github.io/AI-Business-Consultant-Platform/)** · [Features](#features) · [Quick start](#quick-start-docker) · [Local development](#local-development)
+**[Open the live demo](https://yuvi-sharma07.github.io/AI-Business-Consultant-Platform/)** · [Features](#features) · [Quick start](#quick-start-docker) · [Benchmarks](#benchmarks) · [Local development](#local-development)
 
 [![Live demo](https://github.com/Yuvi-Sharma07/AI-Business-Consultant-Platform/actions/workflows/pages.yml/badge.svg)](https://yuvi-sharma07.github.io/AI-Business-Consultant-Platform/)
 
@@ -94,6 +94,21 @@ On the free plan the app sleeps after 15 minutes without visitors (the next visi
 docker build -t ai-consultant-demo .
 docker run -p 8000:8000 ai-consultant-demo
 ```
+
+---
+
+## Benchmarks
+
+Measured on 4 vCPU with PostgreSQL 16, Redis and Celery. Full method and results: [`benchmarks/`](benchmarks/README.md).
+
+| What | Result |
+|---|---|
+| API at 50 concurrent connections | 0 errors; forecast 817 req/s (p50 54 ms), dashboard summary 410 req/s |
+| Connection-pool deadlock found under load | Analytics requests failing: **100% → 0%** |
+| Uploading 1M rows to PostgreSQL | Table write **20.0 s → 2.4 s** with streamed `COPY` (271K rows/s end to end) |
+| Text-to-SQL guard, 31 injection attacks | Blocked **48% → 100%**, all 15 legitimate queries still allowed |
+| Login page JavaScript | **200 KB → 92 KB** gzip |
+| Forecast backtest | 27.1% MAPE; does not beat a seasonal baseline (23.0%) on 2 years of sample data |
 
 ---
 

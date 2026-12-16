@@ -1,14 +1,17 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, lazy, Suspense } from "react";
 import { BrowserRouter as Router, Routes, Route, Navigate } from "react-router-dom";
 import { Sidebar } from "./components/Sidebar";
 import { Login } from "./pages/Login";
 import { Register } from "./pages/Register";
-import { Dashboard } from "./pages/Dashboard";
-import { DataUpload } from "./pages/DataUpload";
-import { ExecutiveChat } from "./pages/ExecutiveChat";
-import { Forecasting } from "./pages/Forecasting";
-import { ScenarioSimulation } from "./pages/ScenarioSimulation";
-import { AdminPanel } from "./pages/AdminPanel";
+
+// Workspace pages (and the charts library they use) load only after sign-in,
+// so the login screen downloads a fraction of the app.
+const Dashboard = lazy(() => import("./pages/Dashboard"));
+const DataUpload = lazy(() => import("./pages/DataUpload"));
+const ExecutiveChat = lazy(() => import("./pages/ExecutiveChat"));
+const Forecasting = lazy(() => import("./pages/Forecasting"));
+const ScenarioSimulation = lazy(() => import("./pages/ScenarioSimulation"));
+const AdminPanel = lazy(() => import("./pages/AdminPanel"));
 import { authAPI, datasetsAPI, IS_DEMO } from "./services/api";
 
 // Shown only in the static demo build: explains the sample data and offers a reset.
@@ -114,6 +117,7 @@ export const App: React.FC = () => {
           
           {/* Pages pad themselves past the fixed sidebar */}
           <div>
+            <Suspense fallback={<p className="py-24 text-center text-sm text-ink-3 lg:pl-64">Loading</p>}>
             <Routes>
               <Route path="/" element={<Dashboard selectedDataset={selectedDataset} />} />
               <Route 
@@ -135,6 +139,7 @@ export const App: React.FC = () => {
               )}
               <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>
+            </Suspense>
           </div>
         </div>
       )}
