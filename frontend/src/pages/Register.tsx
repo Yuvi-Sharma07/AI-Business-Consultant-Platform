@@ -8,7 +8,6 @@ export const Register: React.FC = () => {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [role, setRole] = useState("Viewer");
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -21,8 +20,6 @@ export const Register: React.FC = () => {
 
     try {
       await authAPI.register(email, password, name);
-      // Automatically assign selected role through register payload
-      // (Backend registers custom role, defaults to Viewer if omitted)
       setSuccess(true);
       setTimeout(() => {
         navigate("/login");
@@ -37,7 +34,7 @@ export const Register: React.FC = () => {
   return (
     <AuthLayout>
       <h2 className="font-serif text-3xl text-ink">Create an account</h2>
-      <p className="mt-2 text-sm text-ink-2">An admin can change your role later</p>
+      <p className="mt-2 text-sm text-ink-2">New accounts can view dashboards and briefs. An admin can give you more access</p>
 
       <div className="mt-8 flex flex-col gap-4">
         {error && <Notice tone="error">{error}</Notice>}
@@ -57,15 +54,6 @@ export const Register: React.FC = () => {
           <label htmlFor="password" className={labelClass}>Password</label>
           <input id="password" type="password" required minLength={6} autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="At least 6 characters" className={fieldClass} />
         </div>
-        <div>
-          <label htmlFor="role" className={labelClass}>Role</label>
-          <select id="role" value={role} onChange={(e) => setRole(e.target.value)} className={`${fieldClass} cursor-pointer`}>
-            <option value="Viewer">Viewer: reads dashboards and briefs</option>
-            <option value="Business Analyst">Business analyst: uploads data and asks questions</option>
-            <option value="Manager">Manager: uploads data and runs scenarios</option>
-          </select>
-        </div>
-
         <button type="submit" disabled={loading} className={`${buttonClass.primary} mt-2 w-full`}>
           {loading ? "Creating account" : "Create account"}
         </button>

@@ -24,7 +24,9 @@ class AuthService:
             email=user_in.email,
             hashed_password=hashed_password,
             name=user_in.name,
-            role=user_in.role or "Viewer",
+            # Public sign-up always creates a Viewer. A role sent by the client is
+            # ignored, or anyone could register as Admin; admins change roles later.
+            role="Viewer",
             is_active=True,
             is_verified=False  # Standard flow would set this based on email verification
         )

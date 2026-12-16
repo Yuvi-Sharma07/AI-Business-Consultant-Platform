@@ -60,8 +60,9 @@ def main():
             ("arjun.manager@aiconsultant.com", "Arjun Rao", "Manager"),
             ("sara.viewer@aiconsultant.com", "Sara Khan", "Viewer"),
         ]:
-            ok(c.post("/api/auth/register", json={
-                "email": email, "password": "DemoPass123!", "name": name, "role": role}))
+            new_user = ok(c.post("/api/auth/register", json={
+                "email": email, "password": "DemoPass123!", "name": name}))
+            ok(c.put(f"/api/admin/users/{new_user['id']}", headers=h, json={"role": role}))
 
         dataset = ok(c.get("/api/datasets", headers=h))[0]
         ds = dataset["id"]

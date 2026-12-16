@@ -183,3 +183,15 @@ def test_production_refuses_weak_secrets():
     for weak in ({"JWT_SECRET": "change-me"}, {"INITIAL_ADMIN_PASSWORD": "AdminPass123!"}, {"JWT_SECRET": "short"}):
         with pytest.raises(RuntimeError):
             check_production_settings(Settings(ENVIRONMENT="production", **{**strong, **weak}))
+
+
+# 11. Sign-up can't choose its own role
+def test_register_ignores_requested_role(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    with TestClient(app) as c:
+        res = c.post("/api/auth/register", json={
+            "email": "mallory@example.com", "password": "Password123!", "name": "Mallory", "role": "Admin"})
+        assert res.status_code == 201
+        assert res.json()["role"] == "Viewer"
+        token = c.post("/api/auth/login", json={"email": "mallory@example.com", "password": "Password123!"}).json()["access_token"]
+        assert c.get("/api/admin/users", headers={"Authorization": f"Bearer {token}"}).status_code == 403
